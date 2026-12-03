@@ -58,6 +58,54 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE ventas.sp_BuscarProductosPos
+    @tienda_id INT,
+    @termino NVARCHAR(120) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SET @termino = NULLIF(TRIM(@termino), N'');
+
+    DECLARE @patron_codigo VARCHAR(122) = CASE WHEN @termino IS NOT NULL THEN '%' + CAST(@termino AS VARCHAR(120)) + '%' END;
+    DECLARE @patron_texto NVARCHAR(122) = CASE WHEN @termino IS NOT NULL THEN N'%' + @termino + N'%' END;
+    DECLARE @termino_upper VARCHAR(120) = CASE WHEN @termino IS NOT NULL THEN UPPER(CAST(@termino AS VARCHAR(120))) END;
+
+    SELECT TOP 30
+        p.producto_id,
+        p.sku,
+        p.codigo_barras,
+        p.nombre,
+        p.marca,
+        p.unidad_medida,
+        p.precio_venta,
+        p.controla_stock,
+        CASE
+            WHEN p.controla_stock = 1 THEN ISNULL(s.stock_actual, CAST(0 AS DECIMAL(12,3)))
+            ELSE NULL
+        END AS stock_disponible
+    FROM inventario.PRODUCTO p
+    LEFT JOIN inventario.STOCK_TIENDA s
+        ON s.producto_id = p.producto_id
+       AND s.tienda_id = @tienda_id
+    WHERE p.activo = 1
+      AND (
+          @termino IS NULL
+          OR p.sku LIKE @patron_codigo
+          OR p.codigo_barras LIKE @patron_codigo
+          OR p.nombre LIKE @patron_texto
+          OR p.marca LIKE @patron_texto
+      )
+    ORDER BY
+        CASE
+            WHEN @termino_upper IS NOT NULL AND (p.codigo_barras = @termino_upper OR p.sku = @termino_upper) THEN 0
+            WHEN p.controla_stock = 0 OR ISNULL(s.stock_actual, 0) > 0 THEN 1
+            ELSE 2
+        END ASC,
+        p.nombre ASC;
+END
+GO
+
 CREATE OR ALTER PROCEDURE ventas.sp_ObtenerVentaPorId
     @pedido_id INT,
     @total_recibido DECIMAL(12,2) = NULL,
@@ -123,6 +171,8 @@ BEGIN
         pd.producto_id,
         pr.sku,
         pd.descripcion,
+        pd.unidad_medida,
+        pd.tipo_afectacion_igv,
         pd.cantidad,
         pd.precio_unitario,
         CAST(ROUND(pd.cantidad * pd.precio_unitario, 2) AS DECIMAL(12,2)) AS importe
@@ -200,14 +250,15 @@ BEGIN
     IF @tienda_direccion IS NULL
         THROW 50011, 'La tienda asignada no existe o se encuentra inactiva.', 1;
 
-    IF NOT EXISTS (
-        SELECT 1
-        FROM ventas.VENDEDOR v
-        INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
-        WHERE v.vendedor_id = @vendedor_id
-          AND v.tienda_id = @tienda_id
-          AND u.activo = 1
-    )
+    DECLARE @vendedor_usuario_id INT;
+    SELECT @vendedor_usuario_id = v.usuario_id
+    FROM ventas.VENDEDOR v
+    INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
+    WHERE v.vendedor_id = @vendedor_id
+      AND v.tienda_id = @tienda_id
+      AND u.activo = 1;
+
+    IF @vendedor_usuario_id IS NULL
         THROW 50012, 'El vendedor no está activo o no pertenece a la tienda seleccionada.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM @detalles)
@@ -219,28 +270,64 @@ BEGIN
     DECLARE @lineas TABLE (
         producto_id INT NOT NULL PRIMARY KEY,
         descripcion NVARCHAR(160) NOT NULL,
+        unidad_medida VARCHAR(5) NOT NULL,
+        tipo_afectacion_igv CHAR(2) NOT NULL,
+        controla_stock BIT NOT NULL,
         cantidad DECIMAL(12,3) NOT NULL,
         precio_unitario DECIMAL(12,2) NOT NULL,
         importe DECIMAL(12,2) NOT NULL
     );
 
-    INSERT INTO @lineas (producto_id, descripcion, cantidad, precio_unitario, importe)
+    INSERT INTO @lineas (producto_id, descripcion, unidad_medida, tipo_afectacion_igv, controla_stock, cantidad, precio_unitario, importe)
     SELECT
         d.producto_id,
         p.nombre,
+        p.unidad_medida,
+        p.tipo_afectacion_igv,
+        p.controla_stock,
         SUM(d.cantidad) AS cantidad,
         p.precio_venta,
         CAST(ROUND(SUM(d.cantidad) * p.precio_venta, 2) AS DECIMAL(12,2)) AS importe
     FROM @detalles d
     INNER JOIN inventario.PRODUCTO p ON d.producto_id = p.producto_id
     WHERE p.activo = 1
-    GROUP BY d.producto_id, p.nombre, p.precio_venta;
+    GROUP BY d.producto_id, p.nombre, p.unidad_medida, p.tipo_afectacion_igv, p.controla_stock, p.precio_venta;
 
     DECLARE @productos_distintos_enviados INT = (SELECT COUNT(DISTINCT producto_id) FROM @detalles);
     DECLARE @productos_validos INT = (SELECT COUNT(1) FROM @lineas);
 
     IF @productos_validos <> @productos_distintos_enviados OR @productos_validos = 0
         THROW 50014, 'Uno o más productos del pedido no existen o están inactivos.', 1;
+
+    DECLARE @stock_bloqueado TABLE (
+        stock_tienda_id INT NOT NULL,
+        producto_id INT NOT NULL PRIMARY KEY,
+        cantidad DECIMAL(12,3) NOT NULL,
+        stock_anterior DECIMAL(12,3) NOT NULL,
+        stock_posterior DECIMAL(12,3) NOT NULL
+    );
+
+    DECLARE @lineas_con_stock INT = (SELECT COUNT(1) FROM @lineas WHERE controla_stock = 1);
+
+    IF @lineas_con_stock > 0
+    BEGIN
+        INSERT INTO @stock_bloqueado (stock_tienda_id, producto_id, cantidad, stock_anterior, stock_posterior)
+        SELECT
+            s.stock_tienda_id,
+            l.producto_id,
+            l.cantidad,
+            s.stock_actual,
+            s.stock_actual - l.cantidad
+        FROM @lineas l
+        INNER JOIN inventario.STOCK_TIENDA s WITH (UPDLOCK, HOLDLOCK)
+            ON s.tienda_id = @tienda_id
+           AND s.producto_id = l.producto_id
+        WHERE l.controla_stock = 1
+          AND s.stock_actual >= l.cantidad;
+
+        IF (SELECT COUNT(1) FROM @stock_bloqueado) <> @lineas_con_stock
+            THROW 50027, 'Stock insuficiente en la tienda para uno o más productos del pedido.', 1;
+    END
 
     DECLARE @total DECIMAL(12,2) = (SELECT SUM(importe) FROM @lineas);
     DECLARE @subtotal DECIMAL(12,2) = CAST(ROUND(@total / 1.18, 2) AS DECIMAL(12,2));
@@ -377,9 +464,45 @@ BEGIN
 
     DECLARE @nuevo_pedido_id INT = CAST(SCOPE_IDENTITY() AS INT);
 
-    INSERT INTO ventas.PEDIDO_DETALLE (pedido_id, producto_id, descripcion, cantidad, precio_unitario)
-    SELECT @nuevo_pedido_id, producto_id, descripcion, cantidad, precio_unitario
+    INSERT INTO ventas.PEDIDO_DETALLE (pedido_id, producto_id, descripcion, cantidad, precio_unitario, unidad_medida, tipo_afectacion_igv)
+    SELECT @nuevo_pedido_id, producto_id, descripcion, cantidad, precio_unitario, unidad_medida, tipo_afectacion_igv
     FROM @lineas;
+
+    IF EXISTS (SELECT 1 FROM @stock_bloqueado)
+    BEGIN
+        DECLARE @referencia_pedido VARCHAR(60) = 'PED-' + RIGHT('000000' + CAST(@nuevo_pedido_id AS VARCHAR(10)), 6);
+
+        UPDATE s
+        SET s.stock_actual = sb.stock_posterior,
+            s.actualizado_en = SYSUTCDATETIME()
+        FROM inventario.STOCK_TIENDA s
+        INNER JOIN @stock_bloqueado sb ON s.stock_tienda_id = sb.stock_tienda_id;
+
+        INSERT INTO inventario.MOVIMIENTO_STOCK (
+            tienda_id,
+            producto_id,
+            tipo_movimiento_id,
+            cantidad_delta,
+            stock_anterior,
+            stock_posterior,
+            pedido_id,
+            referencia,
+            observacion,
+            usuario_id
+        )
+        SELECT
+            @tienda_id,
+            sb.producto_id,
+            3,
+            -sb.cantidad,
+            sb.stock_anterior,
+            sb.stock_posterior,
+            @nuevo_pedido_id,
+            @referencia_pedido,
+            N'Salida automática por venta POS',
+            @vendedor_usuario_id
+        FROM @stock_bloqueado sb;
+    END
 
     INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, pago_estado_id, referencia)
     SELECT @nuevo_pedido_id, medio_pago_id, monto, 2, referencia

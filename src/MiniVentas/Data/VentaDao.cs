@@ -44,6 +44,39 @@ namespace MiniVentas.Data
             return contexto;
         }
 
+        public async Task<List<ProductoPosDto>> BuscarProductosPos(int tiendaId, string? termino = null)
+        {
+            var lista = new List<ProductoPosDto>();
+
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_BuscarProductosPos", connection);
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@tienda_id", SqlDbType.Int).Value = tiendaId;
+            command.Parameters.Add("@termino", SqlDbType.NVarChar, 120).Value =
+                string.IsNullOrWhiteSpace(termino) ? DBNull.Value : termino;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                lista.Add(new ProductoPosDto
+                {
+                    ProductoId = (int)dr["producto_id"],
+                    Sku = (string)dr["sku"],
+                    CodigoBarras = dr["codigo_barras"] is DBNull ? null : (string)dr["codigo_barras"],
+                    Nombre = (string)dr["nombre"],
+                    Marca = dr["marca"] is DBNull ? null : (string)dr["marca"],
+                    UnidadMedida = (string)dr["unidad_medida"],
+                    PrecioVenta = (decimal)dr["precio_venta"],
+                    ControlaStock = (bool)dr["controla_stock"],
+                    StockDisponible = dr["stock_disponible"] is DBNull ? null : (decimal)dr["stock_disponible"]
+                });
+            }
+
+            return lista;
+        }
+
         public async Task<VentaRegistradaDto?> ObtenerVentaPorId(int pedidoId)
         {
             using var connection = _conexion.ObtenerConexion();
@@ -171,7 +204,7 @@ namespace MiniVentas.Data
 
                 return (ResultadoOperacionVenta.Exito, venta);
             }
-            catch (SqlException ex) when (ex.Number is >= CodigosErrorSql.VentaOperacionInvalida and <= CodigosErrorSql.VentaSerieNoConfigurada)
+            catch (SqlException ex) when (ex.Number is >= CodigosErrorSql.VentaOperacionInvalida and <= CodigosErrorSql.VentaStockInsuficiente)
             {
                 return (MapearErrorNegocio(ex.Number), null);
             }
@@ -200,6 +233,7 @@ namespace MiniVentas.Data
             CodigosErrorSql.VentaModalidadEnvioInvalida => ResultadoOperacionVenta.ModalidadEnvioInvalida,
             CodigosErrorSql.VentaTransportistaInvalido => ResultadoOperacionVenta.TransportistaInvalido,
             CodigosErrorSql.VentaSerieNoConfigurada => ResultadoOperacionVenta.SerieNoConfigurada,
+            CodigosErrorSql.VentaStockInsuficiente => ResultadoOperacionVenta.StockInsuficiente,
             _ => ResultadoOperacionVenta.ErrorRegistro
         };
 
@@ -390,6 +424,8 @@ namespace MiniVentas.Data
                     ProductoId = (int)dr["producto_id"],
                     Sku = (string)dr["sku"],
                     Descripcion = (string)dr["descripcion"],
+                    UnidadMedida = (string)dr["unidad_medida"],
+                    TipoAfectacionIgv = (string)dr["tipo_afectacion_igv"],
                     Cantidad = (decimal)dr["cantidad"],
                     PrecioUnitario = (decimal)dr["precio_unitario"],
                     Importe = (decimal)dr["importe"]

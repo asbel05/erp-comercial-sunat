@@ -53,6 +53,8 @@ namespace MiniVentas.Dtos.Ventas
         public int ProductoId { get; set; }
         public string Sku { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
+        public string UnidadMedida { get; set; } = "NIU";
+        public string TipoAfectacionIgv { get; set; } = "10";
         public decimal Cantidad { get; set; }
         public decimal PrecioUnitario { get; set; }
         public decimal Importe { get; set; }

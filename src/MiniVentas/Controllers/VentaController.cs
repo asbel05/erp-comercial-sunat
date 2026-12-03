@@ -14,18 +14,15 @@ namespace MiniVentas.Controllers
     public class VentaController : ControladorBase
     {
         private readonly VentaDao _ventaDao;
-        private readonly ProductoDao _productoDao;
         private readonly ClienteDao _clienteDao;
         private readonly TiendaDao _tiendaDao;
 
         public VentaController(
             VentaDao ventaDao,
-            ProductoDao productoDao,
             ClienteDao clienteDao,
             TiendaDao tiendaDao)
         {
             _ventaDao = ventaDao;
-            _productoDao = productoDao;
             _clienteDao = clienteDao;
             _tiendaDao = tiendaDao;
         }
@@ -129,19 +126,11 @@ namespace MiniVentas.Controllers
         [HttpGet]
         public async Task<IActionResult> BuscarProductos(string? termino)
         {
-            var productos = await _productoDao.Listar(termino, soloActivos: true);
+            var tiendaId = SesionUsuario.ObtenerTiendaId(User);
+            if (!tiendaId.HasValue)
+                return Ok(Array.Empty<ProductoPosDto>());
 
-            var resultado = productos
-                .Take(30)
-                .Select(p => new ProductoPosDto
-                {
-                    ProductoId = p.ProductoId,
-                    Sku = p.Sku,
-                    Nombre = p.Nombre,
-                    PrecioVenta = p.PrecioVenta
-                })
-                .ToList();
-
+            var resultado = await _ventaDao.BuscarProductosPos(tiendaId.Value, termino);
             return Ok(resultado);
         }
 
@@ -333,6 +322,7 @@ namespace MiniVentas.Controllers
             ResultadoOperacionVenta.ModalidadEnvioInvalida => "La modalidad de envío debe ser Privado o Público.",
             ResultadoOperacionVenta.TransportistaInvalido => "Selecciona un transportista activo para envío público.",
             ResultadoOperacionVenta.SerieNoConfigurada => "La tienda no tiene una serie activa configurada para este comprobante.",
+            ResultadoOperacionVenta.StockInsuficiente => "Stock insuficiente en tu tienda para uno o más productos del pedido.",
             ResultadoOperacionVenta.ConflictoConcurrencia => "La operación ya fue procesada o hubo un conflicto de serie. Verifica antes de reintentar.",
             _ => "No se pudo registrar la venta."
         };

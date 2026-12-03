@@ -20,6 +20,7 @@ namespace MiniVentas.Models.Enums
         ModalidadEnvioInvalida,
         TransportistaInvalido,
         SerieNoConfigurada,
+        StockInsuficiente,
         ConflictoConcurrencia,
         ErrorRegistro
     }
