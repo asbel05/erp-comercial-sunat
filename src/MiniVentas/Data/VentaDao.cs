@@ -392,6 +392,8 @@ namespace MiniVentas.Data
                 ComprobanteEstadoCodigo = (string)dr["comprobante_estado_codigo"],
                 ComprobanteEstadoNombre = (string)dr["comprobante_estado_nombre"],
                 EmitidoEnUtc = dr["emitido_en"] is DBNull ? null : (DateTime)dr["emitido_en"],
+                SunatCodigoCdr = dr["sunat_codigo_cdr"] is DBNull ? null : (string)dr["sunat_codigo_cdr"],
+                SunatMensaje = dr["sunat_mensaje"] is DBNull ? null : (string)dr["sunat_mensaje"],
                 ReceptorTipoDoc = (string)dr["receptor_tipo_doc"],
                 ReceptorNumeroDoc = (string)dr["receptor_numero_doc"],
                 ReceptorNombre = (string)dr["receptor_nombre"],

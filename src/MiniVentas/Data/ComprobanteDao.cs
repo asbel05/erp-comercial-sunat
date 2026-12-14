@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using MiniVentas.Dtos.Comprobantes;
 using MiniVentas.Dtos.Comun;
+using MiniVentas.Models.Enums;
 using System.Data;
 
 namespace MiniVentas.Data
@@ -67,6 +68,8 @@ namespace MiniVentas.Data
                     ComprobanteEstadoCodigo = (string)dr["comprobante_estado_codigo"],
                     ComprobanteEstadoNombre = (string)dr["comprobante_estado_nombre"],
                     EmitidoEnUtc = dr["emitido_en"] is DBNull ? null : (DateTime)dr["emitido_en"],
+                    SunatCodigoCdr = dr["sunat_codigo_cdr"] is DBNull ? null : (string)dr["sunat_codigo_cdr"],
+                    SunatMensaje = dr["sunat_mensaje"] is DBNull ? null : (string)dr["sunat_mensaje"],
                     RegistradoEnUtc = (DateTime)dr["registrado_en"],
                     ReceptorTipoDoc = (string)dr["receptor_tipo_doc"],
                     ReceptorNumeroDoc = (string)dr["receptor_numero_doc"],
@@ -96,6 +99,44 @@ namespace MiniVentas.Data
             }
 
             return (resultado, totalPendientes, totalEmitidos, totalRechazados);
+        }
+
+        public async Task<ResultadoOperacionComprobante> RegistrarResultadoSunat(
+            int comprobanteId,
+            string nuevoEstadoCodigo,
+            string? sunatCodigoCdr,
+            string? sunatMensaje)
+        {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("facturacion.sp_RegistrarResultadoSunat", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@comprobante_id", SqlDbType.Int).Value = comprobanteId;
+            command.Parameters.Add("@nuevo_estado_codigo", SqlDbType.VarChar, 16).Value = nuevoEstadoCodigo;
+            command.Parameters.Add("@sunat_codigo_cdr", SqlDbType.VarChar, 30).Value =
+                string.IsNullOrWhiteSpace(sunatCodigoCdr) ? DBNull.Value : sunatCodigoCdr.Trim();
+            command.Parameters.Add("@sunat_mensaje", SqlDbType.NVarChar, 500).Value =
+                string.IsNullOrWhiteSpace(sunatMensaje) ? DBNull.Value : sunatMensaje.Trim();
+
+            await connection.OpenAsync();
+
+            try
+            {
+                await command.ExecuteNonQueryAsync();
+                return ResultadoOperacionComprobante.Exito;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteNoEncontrado)
+            {
+                return ResultadoOperacionComprobante.NoEncontrado;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteEstadoNoPendiente)
+            {
+                return ResultadoOperacionComprobante.EstadoNoPendiente;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteEstadoInvalido)
+            {
+                return ResultadoOperacionComprobante.EstadoInvalido;
+            }
         }
     }
 }

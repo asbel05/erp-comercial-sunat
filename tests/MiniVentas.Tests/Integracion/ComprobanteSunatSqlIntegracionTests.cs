@@ -121,6 +121,41 @@ namespace MiniVentas.Tests.Integracion
             Assert.Equal(CodigosErrorSql.ComprobanteEstadoInvalido, exEstado.Number);
         }
 
+        [Fact]
+        public async Task ComprobanteDao_RegistrarResultadoSunat_DebeReflejarseEnListarYObtenerVentaPorId()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-DAO");
+
+            var res = await _fixture.ComprobanteDao.RegistrarResultadoSunat(
+                venta.ComprobanteId,
+                "EMITIDO",
+                "0",
+                "Aceptada por SUNAT Beta");
+
+            Assert.Equal(ResultadoOperacionComprobante.Exito, res);
+
+            var resDuplicado = await _fixture.ComprobanteDao.RegistrarResultadoSunat(
+                venta.ComprobanteId,
+                "RECHAZADO",
+                "9999",
+                "No debe sobrescribir");
+            Assert.Equal(ResultadoOperacionComprobante.EstadoNoPendiente, resDuplicado);
+
+            var ventaActualizada = await _fixture.VentaDao.ObtenerVentaPorId(venta.PedidoId);
+            Assert.NotNull(ventaActualizada);
+            Assert.Equal("EMITIDO", ventaActualizada.ComprobanteEstadoCodigo);
+            Assert.Equal("0", ventaActualizada.SunatCodigoCdr);
+            Assert.Equal("Aceptada por SUNAT Beta", ventaActualizada.SunatMensaje);
+
+            var (paginado, _, _, _) = await _fixture.ComprobanteDao.Listar(
+                busqueda: venta.NumeroComprobante,
+                tiendaId: _fixture.TiendaId);
+            var item = Assert.Single(paginado.Items);
+            Assert.Equal("EMITIDO", item.ComprobanteEstadoCodigo);
+            Assert.Equal("0", item.SunatCodigoCdr);
+            Assert.Equal("Aceptada por SUNAT Beta", item.SunatMensaje);
+        }
+
         private async Task<VentaRegistradaDto> CrearVentaPendienteAsync(string prefijo)
         {
             var producto = await _fixture.CrearProductoConStockAsync(prefijo, 59.00m, 10m);

@@ -16,6 +16,8 @@ namespace MiniVentas.Dtos.Comprobantes
         public string ComprobanteEstadoCodigo { get; set; } = string.Empty;
         public string ComprobanteEstadoNombre { get; set; } = string.Empty;
         public DateTime? EmitidoEnUtc { get; set; }
+        public string? SunatCodigoCdr { get; set; }
+        public string? SunatMensaje { get; set; }
         public DateTime RegistradoEnUtc { get; set; }
 
         public string ReceptorTipoDoc { get; set; } = string.Empty;

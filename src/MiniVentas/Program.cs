@@ -6,6 +6,7 @@ using MiniVentas.Data;
 using MiniVentas.Integrations.Sunat;
 using MiniVentas.Models;
 using MiniVentas.Security;
+using MiniVentas.Services;
 using System.Globalization;
 using System.Threading.RateLimiting;
 
@@ -67,6 +68,8 @@ builder.Services.AddScoped<TiendaDao>();
 builder.Services.AddScoped<VentaDao>();
 builder.Services.AddScoped<ComprobanteDao>();
 builder.Services.AddScoped<InventarioDao>();
+builder.Services.AddScoped<IComprobanteSunatRepository, ComprobanteSunatRepository>();
+builder.Services.AddScoped<ComprobanteSunatService>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 builder.Services.AddScoped<ValidacionCookie>();
 builder.Services.Configure<SunatOptions>(builder.Configuration.GetSection(SunatOptions.SectionName));

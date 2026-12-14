@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using MiniVentas.Data;
+using MiniVentas.Integrations.Sunat;
 using MiniVentas.Security;
+using MiniVentas.Services;
 using MiniVentas.ViewModels.Comprobantes;
 using MiniVentas.ViewModels.Shared;
 
@@ -12,11 +15,19 @@ namespace MiniVentas.Controllers
     {
         private readonly ComprobanteDao _comprobanteDao;
         private readonly TiendaDao _tiendaDao;
+        private readonly ComprobanteSunatService _comprobanteSunatService;
+        private readonly SunatOptions _sunatOptions;
 
-        public ComprobanteController(ComprobanteDao comprobanteDao, TiendaDao tiendaDao)
+        public ComprobanteController(
+            ComprobanteDao comprobanteDao,
+            TiendaDao tiendaDao,
+            ComprobanteSunatService comprobanteSunatService,
+            IOptions<SunatOptions> sunatOptions)
         {
             _comprobanteDao = comprobanteDao;
             _tiendaDao = tiendaDao;
+            _comprobanteSunatService = comprobanteSunatService;
+            _sunatOptions = sunatOptions.Value;
         }
 
         [HttpGet]
@@ -44,6 +55,7 @@ namespace MiniVentas.Controllers
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
                 EsAdmin = esAdmin,
+                SunatConfigurado = _sunatOptions.EstaConfiguradoParaEnvio,
                 Paginacion = new PaginacionViewModel
                 {
                     PaginaActual = paginaActual,
@@ -89,6 +101,47 @@ namespace MiniVentas.Controllers
             }
 
             return View(vm);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "ADMIN")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EnviarSunat(
+            int pedidoId,
+            string? busqueda,
+            int? tiendaId,
+            string? tipoComprobante,
+            string? estadoCodigo,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
+            int? pagina,
+            int? tamanoPagina,
+            CancellationToken cancellationToken)
+        {
+            if (pedidoId <= 0)
+            {
+                NotificarAviso("No se indicó un comprobante válido para enviar a SUNAT.");
+            }
+            else
+            {
+                var resultado = await _comprobanteSunatService.EnviarPedidoAsync(pedidoId, cancellationToken);
+                if (resultado.Exito)
+                    NotificarExito(resultado.MensajeUsuario);
+                else
+                    NotificarAviso(resultado.MensajeUsuario);
+            }
+
+            return RedirectToAction(nameof(Index), new
+            {
+                busqueda,
+                tiendaId,
+                tipoComprobante,
+                estadoCodigo,
+                fechaDesde = fechaDesde?.ToString("yyyy-MM-dd"),
+                fechaHasta = fechaHasta?.ToString("yyyy-MM-dd"),
+                pagina,
+                tamanoPagina
+            });
         }
     }
 }

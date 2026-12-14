@@ -14,6 +14,7 @@ namespace MiniVentas.ViewModels.Comprobantes
         public DateOnly? FechaHasta { get; set; }
 
         public bool EsAdmin { get; set; }
+        public bool SunatConfigurado { get; set; }
         public List<Tienda> Tiendas { get; set; } = [];
         public List<ComprobanteResumenDto> Comprobantes { get; set; } = [];
         public PaginacionViewModel Paginacion { get; set; } = new();
