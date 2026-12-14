@@ -4,13 +4,14 @@
     const pos = window.MiniVentasPos;
     if (!pos) return;
 
-    const { estado, contexto, redondear2, formatearSoles } = pos;
+    const { estado, contexto, redondear2, formatearSoles, formatearCantidad } = pos;
 
     const el = {
         searchWrapper: document.getElementById('posSearchWrapper'),
         inputBuscarProducto: document.getElementById('inputBuscarProducto'),
         btnLimpiarBusqueda: document.getElementById('btnLimpiarBusqueda'),
         autocompleteLista: document.getElementById('posAutocompleteLista'),
+        alertaCatalogo: document.getElementById('posAlertaCatalogo'),
         cantidadItems: document.getElementById('posCantidadItems'),
         btnVaciarCarrito: document.getElementById('btnVaciarCarrito'),
         pedidoBody: document.getElementById('posPedidoBody')
@@ -21,6 +22,52 @@
     let dropdownAbierto = false;
     let timerProductos = null;
     let solicitudActualId = 0;
+
+    function mostrarAlertaCatalogo(mensaje) {
+        if (!el.alertaCatalogo) return;
+        if (!mensaje) {
+            el.alertaCatalogo.textContent = '';
+            el.alertaCatalogo.classList.add('d-none');
+            return;
+        }
+        el.alertaCatalogo.textContent = mensaje;
+        el.alertaCatalogo.classList.remove('d-none');
+    }
+
+    function obtenerDisponibilidadProducto(prod) {
+        const controlaStock = prod.controlaStock !== false;
+        const unidadMedida = prod.unidadMedida || 'NIU';
+        if (!controlaStock) {
+            return {
+                controlaStock: false,
+                unidadMedida,
+                stockTienda: null,
+                enCarrito: 0,
+                disponibleRestante: null,
+                agotado: false,
+                limiteAlcanzado: false,
+                seleccionable: true
+            };
+        }
+
+        const stockTienda = Math.max(0, Number(prod.stockDisponible || 0));
+        const existente = estado.carrito.find(i => i.productoId === prod.productoId);
+        const enCarrito = existente ? Number(existente.cantidad || 0) : 0;
+        const disponibleRestante = Math.max(0, Math.round((stockTienda - enCarrito + Number.EPSILON) * 1000) / 1000);
+        const agotado = stockTienda <= 0;
+        const limiteAlcanzado = !agotado && disponibleRestante <= 0;
+
+        return {
+            controlaStock: true,
+            unidadMedida,
+            stockTienda,
+            enCarrito,
+            disponibleRestante,
+            agotado,
+            limiteAlcanzado,
+            seleccionable: !agotado && !limiteAlcanzado
+        };
+    }
 
     function abrirAutocomplete() {
         dropdownAbierto = true;
@@ -46,11 +93,33 @@
         });
     }
 
+    function crearBadgeStockSugerencia(disp) {
+        const badge = document.createElement('span');
+        if (!disp.controlaStock) {
+            badge.className = 'badge bg-info flex-shrink-0';
+            badge.textContent = 'Servicio';
+            return badge;
+        }
+        if (disp.agotado) {
+            badge.className = 'badge bg-danger flex-shrink-0';
+            badge.textContent = 'Agotado';
+            return badge;
+        }
+        if (disp.limiteAlcanzado) {
+            badge.className = 'badge bg-warning flex-shrink-0';
+            badge.textContent = 'Tope en carrito';
+            return badge;
+        }
+        badge.className = (disp.disponibleRestante <= 5 ? 'badge bg-warning' : 'badge bg-secondary') + ' mv-tabular flex-shrink-0';
+        badge.textContent = `Stock: ${formatearCantidad(disp.disponibleRestante)} ${disp.unidadMedida}`;
+        return badge;
+    }
+
     function renderSugerencias(productos) {
         el.autocompleteLista.innerHTML = '';
-        indiceSugerencia = productos.length > 0 ? 0 : -1;
 
         if (!productos || productos.length === 0) {
+            indiceSugerencia = -1;
             const vacio = document.createElement('div');
             vacio.className = 'text-center text-muted small py-3';
             vacio.textContent = 'No se encontraron productos activos con ese criterio.';
@@ -59,11 +128,20 @@
             return;
         }
 
+        const primerSeleccionable = productos.findIndex(p => obtenerDisponibilidadProducto(p).seleccionable);
+        indiceSugerencia = primerSeleccionable >= 0 ? primerSeleccionable : 0;
+
         productos.forEach((prod, idx) => {
+            const disp = obtenerDisponibilidadProducto(prod);
             const item = document.createElement('button');
             item.type = 'button';
-            item.className = 'pos-autocomplete-item' + (idx === 0 ? ' is-active' : '');
+            item.className = 'pos-autocomplete-item'
+                + (idx === indiceSugerencia ? ' is-active' : '')
+                + (!disp.seleccionable ? ' is-disabled' : '');
             item.setAttribute('role', 'option');
+            if (!disp.seleccionable) {
+                item.setAttribute('aria-disabled', 'true');
+            }
 
             item.addEventListener('mouseenter', () => {
                 indiceSugerencia = idx;
@@ -82,26 +160,43 @@
             sku.className = 'badge bg-primary flex-shrink-0';
             sku.textContent = prod.sku;
 
-            const nombre = document.createElement('span');
+            const bloqueTexto = document.createElement('div');
+            bloqueTexto.className = 'min-w-0';
+
+            const nombre = document.createElement('div');
             nombre.className = 'fw-medium small text-truncate';
             nombre.textContent = prod.nombre;
+            bloqueTexto.appendChild(nombre);
+
+            const metaPartes = [];
+            if (prod.marca) metaPartes.push(prod.marca);
+            if (prod.codigoBarras) metaPartes.push(prod.codigoBarras);
+            if (metaPartes.length > 0) {
+                const meta = document.createElement('div');
+                meta.className = 'pos-autocomplete-meta text-truncate';
+                meta.textContent = metaPartes.join(' · ');
+                bloqueTexto.appendChild(meta);
+            }
 
             izq.appendChild(sku);
-            izq.appendChild(nombre);
+            izq.appendChild(bloqueTexto);
 
             const der = document.createElement('div');
             der.className = 'd-flex align-items-center gap-2 flex-shrink-0';
 
+            der.appendChild(crearBadgeStockSugerencia(disp));
+
             const precio = document.createElement('span');
             precio.className = 'pos-autocomplete-precio';
             precio.textContent = formatearSoles(prod.precioVenta);
-
-            const chipAdd = document.createElement('span');
-            chipAdd.className = 'badge bg-success';
-            chipAdd.textContent = '+ Agregar';
-
             der.appendChild(precio);
-            der.appendChild(chipAdd);
+
+            if (disp.seleccionable) {
+                const chipAdd = document.createElement('span');
+                chipAdd.className = 'badge bg-success';
+                chipAdd.textContent = '+ Agregar';
+                der.appendChild(chipAdd);
+            }
 
             item.appendChild(izq);
             item.appendChild(der);
@@ -111,7 +206,7 @@
         abrirAutocomplete();
     }
 
-    async function buscarSugerencias(termino) {
+    async function buscarSugerencias(termino, autoAgregarExacto) {
         const q = (termino || '').trim();
         el.btnLimpiarBusqueda.classList.toggle('d-none', q.length === 0);
 
@@ -134,6 +229,18 @@
             if (el.inputBuscarProducto.value.trim().length === 0) return;
 
             sugerencias = Array.isArray(data) ? data : [];
+
+            if (autoAgregarExacto && sugerencias.length > 0) {
+                const qUpper = q.toUpperCase();
+                const primero = sugerencias[0];
+                const coincideCodigo = (primero.codigoBarras && primero.codigoBarras.toUpperCase() === qUpper)
+                    || (primero.sku && primero.sku.toUpperCase() === qUpper);
+                if (coincideCodigo || sugerencias.length === 1) {
+                    agregarAlCarrito(primero);
+                    return;
+                }
+            }
+
             renderSugerencias(sugerencias);
         } catch {
             if (solicitudId !== solicitudActualId) return;
@@ -157,7 +264,10 @@
         inputCant.type = 'number';
         inputCant.min = '1';
         inputCant.step = '1';
-        inputCant.value = String(item.cantidad);
+        if (item.controlaStock && item.stockDisponible !== null) {
+            inputCant.max = String(item.stockDisponible);
+        }
+        inputCant.value = formatearCantidad(item.cantidad);
         inputCant.setAttribute('aria-label', 'Cantidad');
         inputCant.addEventListener('change', () => {
             const parsed = parseFloat(inputCant.value);
@@ -172,6 +282,10 @@
         btnMas.type = 'button';
         btnMas.setAttribute('aria-label', 'Aumentar cantidad');
         btnMas.textContent = '+';
+        if (item.controlaStock && item.stockDisponible !== null && item.cantidad >= item.stockDisponible) {
+            btnMas.disabled = true;
+            btnMas.title = 'Stock máximo alcanzado';
+        }
         btnMas.addEventListener('click', () => cambiarCantidad(item.productoId, item.cantidad + 1));
 
         stepper.appendChild(btnMenos);
@@ -182,7 +296,7 @@
 
     function renderCarrito() {
         const totalUnidades = estado.carrito.reduce((acc, i) => acc + i.cantidad, 0);
-        const cantidadTexto = Number.isInteger(totalUnidades) ? String(totalUnidades) : totalUnidades.toFixed(2);
+        const cantidadTexto = formatearCantidad(totalUnidades);
         el.cantidadItems.textContent = `${cantidadTexto} ${totalUnidades === 1 ? 'ítem' : 'ítems'}`;
 
         const estaVacio = estado.carrito.length === 0;
@@ -212,8 +326,26 @@
             tdSku.appendChild(badgeSku);
 
             const tdNombre = document.createElement('td');
-            tdNombre.className = 'fw-medium';
-            tdNombre.textContent = item.nombre;
+            const tituloProd = document.createElement('div');
+            tituloProd.className = 'fw-medium';
+            tituloProd.textContent = item.nombre;
+            tdNombre.appendChild(tituloProd);
+
+            const detalleProd = document.createElement('div');
+            detalleProd.className = 'small text-muted mv-tabular';
+            if (!item.controlaStock) {
+                detalleProd.textContent = `Servicio · ${item.unidadMedida}`;
+            } else {
+                const enTope = item.stockDisponible !== null && item.cantidad >= item.stockDisponible;
+                detalleProd.textContent = `${item.unidadMedida} · Stock tienda: ${formatearCantidad(item.stockDisponible)}`;
+                if (enTope) {
+                    const marcaTope = document.createElement('span');
+                    marcaTope.className = 'text-warning fw-semibold ms-1';
+                    marcaTope.textContent = '· Tope';
+                    detalleProd.appendChild(marcaTope);
+                }
+            }
+            tdNombre.appendChild(detalleProd);
 
             const tdPrecio = document.createElement('td');
             tdPrecio.className = 'text-end text-muted text-nowrap mv-tabular';
@@ -252,18 +384,41 @@
     }
 
     function agregarAlCarrito(producto) {
+        const disp = obtenerDisponibilidadProducto(producto);
+
+        if (disp.agotado) {
+            mostrarAlertaCatalogo(`"${producto.nombre}" no tiene stock disponible en tu tienda.`);
+            return;
+        }
+
+        if (disp.limiteAlcanzado) {
+            mostrarAlertaCatalogo(`Ya agregaste todo el stock disponible (${formatearCantidad(disp.stockTienda)} ${disp.unidadMedida}) de "${producto.nombre}".`);
+            return;
+        }
+
         const existente = estado.carrito.find(i => i.productoId === producto.productoId);
         if (existente) {
-            existente.cantidad = redondear2(existente.cantidad + 1);
+            existente.unidadMedida = disp.unidadMedida;
+            existente.controlaStock = disp.controlaStock;
+            existente.stockDisponible = disp.stockTienda;
+            const siguienteCantidad = redondear2(existente.cantidad + 1);
+            existente.cantidad = disp.controlaStock
+                ? Math.min(disp.stockTienda, siguienteCantidad)
+                : siguienteCantidad;
         } else {
             estado.carrito.push({
                 productoId: producto.productoId,
                 sku: producto.sku,
                 nombre: producto.nombre,
+                unidadMedida: disp.unidadMedida,
                 precioVenta: Number(producto.precioVenta),
-                cantidad: 1
+                controlaStock: disp.controlaStock,
+                stockDisponible: disp.stockTienda,
+                cantidad: disp.controlaStock ? Math.min(1, disp.stockTienda) : 1
             });
         }
+
+        mostrarAlertaCatalogo(null);
         renderCarrito();
         sugerencias = [];
         cerrarAutocomplete();
@@ -279,12 +434,22 @@
         }
         const item = estado.carrito.find(i => i.productoId === productoId);
         if (!item) return;
+
+        if (item.controlaStock && item.stockDisponible !== null && nuevaCantidad > item.stockDisponible) {
+            item.cantidad = item.stockDisponible;
+            renderCarrito();
+            mostrarAlertaCatalogo(`Stock máximo disponible en tienda para "${item.nombre}": ${formatearCantidad(item.stockDisponible)} ${item.unidadMedida}.`);
+            return;
+        }
+
+        mostrarAlertaCatalogo(null);
         item.cantidad = nuevaCantidad;
         renderCarrito();
     }
 
     function eliminarDelCarrito(productoId) {
         estado.carrito = estado.carrito.filter(i => i.productoId !== productoId);
+        mostrarAlertaCatalogo(null);
         renderCarrito();
     }
 
@@ -296,6 +461,7 @@
 
     el.inputBuscarProducto.addEventListener('input', () => {
         clearTimeout(timerProductos);
+        mostrarAlertaCatalogo(null);
         const valor = el.inputBuscarProducto.value;
         el.btnLimpiarBusqueda.classList.toggle('d-none', valor.trim().length === 0);
 
@@ -306,14 +472,18 @@
             return;
         }
 
-        timerProductos = setTimeout(() => buscarSugerencias(valor), 180);
+        timerProductos = setTimeout(() => buscarSugerencias(valor, false), 180);
     });
 
     el.inputBuscarProducto.addEventListener('keydown', (e) => {
         if (!dropdownAbierto) {
             if (e.key === 'ArrowDown' && el.inputBuscarProducto.value.trim().length > 0) {
                 e.preventDefault();
-                buscarSugerencias(el.inputBuscarProducto.value);
+                buscarSugerencias(el.inputBuscarProducto.value, false);
+            } else if (e.key === 'Enter' && el.inputBuscarProducto.value.trim().length > 0) {
+                e.preventDefault();
+                clearTimeout(timerProductos);
+                buscarSugerencias(el.inputBuscarProducto.value, true);
             }
             return;
         }
@@ -352,15 +522,18 @@
         el.inputBuscarProducto.value = '';
         el.btnLimpiarBusqueda.classList.add('d-none');
         sugerencias = [];
+        mostrarAlertaCatalogo(null);
         cerrarAutocomplete();
         el.inputBuscarProducto.focus();
     });
 
     el.btnVaciarCarrito.addEventListener('click', () => {
         estado.carrito = [];
+        mostrarAlertaCatalogo(null);
         renderCarrito();
         el.inputBuscarProducto.focus();
     });
 
     pos.ui.renderCarrito = renderCarrito;
+    pos.ui.mostrarAlertaCatalogo = mostrarAlertaCatalogo;
 })();

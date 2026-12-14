@@ -19,6 +19,13 @@
         return 'S/ ' + Number(monto || 0).toFixed(2);
     }
 
+    function formatearCantidad(valor) {
+        const num = Number(valor || 0);
+        if (!Number.isFinite(num)) return '0';
+        if (Number.isInteger(num)) return String(num);
+        return num.toFixed(3).replace(/\.?0+$/, '');
+    }
+
     function parsearMonto(texto) {
         const num = parseFloat(String(texto || '').replace(',', '.'));
         return Number.isFinite(num) && num > 0 ? redondear2(num) : 0;
@@ -136,6 +143,7 @@
         estado,
         redondear2,
         formatearSoles,
+        formatearCantidad,
         parsearMonto,
         etiquetaTipoDocumento,
         claseBadgeDocumento,
@@ -151,7 +159,8 @@
             renderCliente: function () { },
             renderTipoComprobante: function () { },
             actualizarResumen: function () { },
-            mostrarErrorVenta: function () { }
+            mostrarErrorVenta: function () { },
+            mostrarAlertaCatalogo: function () { }
         }
     };
 })();

@@ -75,6 +75,7 @@
                 <thead>
                     <tr>
                         <th class="text-center">Cant.</th>
+                        <th class="text-center">Und.</th>
                         <th>Código</th>
                         <th>Descripción</th>
                         <th class="text-end">P. Unit.</th>
@@ -86,6 +87,7 @@
                     {
                         <tr>
                             <td class="text-center text-nowrap mv-tabular">@item.Cantidad.ToString("0.###")</td>
+                            <td class="text-center text-nowrap text-muted">@item.UnidadMedida</td>
                             <td class="text-nowrap text-muted mv-tabular">@item.Sku</td>
                             <td class="fw-medium">@item.Descripcion</td>
                             <td class="text-end text-nowrap mv-tabular">S/ @item.PrecioUnitario.ToString("N2")</td>

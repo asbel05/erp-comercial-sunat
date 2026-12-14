@@ -44,6 +44,17 @@
     background-color: var(--mv-surface-subtle);
 }
 
+.pos-autocomplete-item.is-disabled {
+    opacity: 0.62;
+    cursor: not-allowed;
+}
+
+.pos-autocomplete-meta {
+    font-size: 0.74rem;
+    color: var(--mv-ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
 .pos-autocomplete-precio {
     font-size: 0.9rem;
     font-weight: 700;
@@ -75,8 +86,13 @@
     transition: background-color 0.12s ease;
 }
 
-.pos-stepper button:hover {
+.pos-stepper button:hover:not(:disabled) {
     background-color: var(--mv-surface-subtle);
+}
+
+.pos-stepper button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
 }
 
 .pos-stepper input {

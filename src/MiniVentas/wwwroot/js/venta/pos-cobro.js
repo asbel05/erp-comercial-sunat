@@ -240,6 +240,11 @@
             return 'Agrega al menos un producto al pedido.';
         }
 
+        const sinStock = estado.carrito.find(i => i.controlaStock && i.stockDisponible !== null && i.cantidad > i.stockDisponible);
+        if (sinStock) {
+            return `La cantidad de "${sinStock.nombre}" supera el stock disponible en tu tienda.`;
+        }
+
         const avisoFiscal = evaluarReglasFiscales(total);
         if (avisoFiscal) {
             return avisoFiscal;
@@ -298,6 +303,7 @@
         }
 
         mostrarErrorVenta(null);
+        pos.ui.mostrarAlertaCatalogo(null);
         pos.ui.renderCliente();
         renderPagos();
         pos.ui.renderCarrito();

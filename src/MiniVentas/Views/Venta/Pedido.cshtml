@@ -64,7 +64,7 @@
                     @foreach (var item in v.Detalles)
                     {
                         <tr>
-                            <td class="mv-tabular fw-semibold">@item.Cantidad.ToString("0.###")</td>
+                            <td class="mv-tabular fw-semibold">@item.Cantidad.ToString("0.###") <span class="ticket-muted fw-normal">@item.UnidadMedida</span></td>
                             <td class="fw-medium">@item.Descripcion</td>
                             <td class="text-end ticket-muted mv-tabular">@item.Sku</td>
                         </tr>
