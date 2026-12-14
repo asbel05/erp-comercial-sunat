@@ -155,7 +155,7 @@
 }
 
 .pos-segmented-btn:hover:not(:disabled):not(.active) {
-    background-color: #e5e7eb;
+    background-color: var(--mv-border);
     color: var(--mv-ink);
 }
 
@@ -257,7 +257,7 @@
 }
 
 .pos-cliente-resultado:hover {
-    border-color: var(--mv-ink);
+    border-color: var(--mv-accent);
     background-color: var(--mv-surface-hover);
 }
 

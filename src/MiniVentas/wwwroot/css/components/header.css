@@ -66,7 +66,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 0.85rem;
-    background-color: var(--mv-surface);
+    background-color: var(--mv-surface-hover);
     border: 1px solid var(--mv-border);
     border-radius: 999px;
     font-size: 0.8125rem;
@@ -123,7 +123,7 @@
 .user-avatar {
     width: 32px;
     height: 32px;
-    background-color: var(--mv-accent);
+    background-color: var(--mv-ink);
     color: #ffffff;
     border-radius: 50%;
     display: flex;
