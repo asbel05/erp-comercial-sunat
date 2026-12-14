@@ -68,7 +68,7 @@ docker compose up -d
 Esto levanta el contenedor `mini-ventas-sql` en el puerto `1433` con collation `Modern_Spanish_CI_AS`.
 
 ### 2. Ejecutar los scripts de base de datos
-Ejecuta todos los scripts de la carpeta `database/` en orden numérico (`01` al `16`):
+Ejecuta todos los scripts de la carpeta `database/` en orden numérico (`01` al `12`):
 
 **En PowerShell:**
 ```powershell

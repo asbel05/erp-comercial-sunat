@@ -138,3 +138,9 @@ IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id
 IF NOT EXISTS (SELECT 1 FROM inventario.TIPO_MOVIMIENTO WHERE tipo_movimiento_id = 6)
     INSERT INTO inventario.TIPO_MOVIMIENTO (tipo_movimiento_id, codigo, nombre, signo) VALUES (6, 'DEVOLUCION_ANULACION', N'Reingreso por anulación', 1);
 GO
+
+-- Cliente genérico para boletas sin identificar (<= S/ 700)
+IF NOT EXISTS (SELECT 1 FROM ventas.CLIENTE WHERE tipo_documento = '0' AND numero_documento = '00000000')
+    INSERT INTO ventas.CLIENTE (tipo_documento, numero_documento, nombre, origen_datos, consultado_en)
+    VALUES ('0', '00000000', N'CLIENTES VARIOS', 'SISTEMA', NULL);
+GO

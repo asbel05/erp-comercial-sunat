@@ -1,11 +1,8 @@
 USE MiniVentas;
 GO
 
-IF NOT EXISTS (SELECT 1 FROM ventas.CLIENTE WHERE tipo_documento = '0' AND numero_documento = '00000000')
-BEGIN
-    INSERT INTO ventas.CLIENTE (tipo_documento, numero_documento, nombre, origen_datos, consultado_en)
-    VALUES ('0', '00000000', N'CLIENTES VARIOS', 'SISTEMA', NULL);
-END
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 GO
 
 CREATE OR ALTER PROCEDURE ventas.sp_ListarClientes
