@@ -1,0 +1,294 @@
+@model MiniVentas.ViewModels.Comprobantes.ComprobanteIndexViewModel
+@{
+    ViewData["Title"] = "Comprobantes Electrónicos";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h3 class="mv-page-title">Comprobantes Electrónicos</h3>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
+
+            <div class="col-12 col-md-6 @(Model.EsAdmin ? "col-lg-4" : "col-lg-5")">
+                <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar serie-correlativo, pedido, DNI/RUC o receptor</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input asp-for="Busqueda" class="form-control" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="TipoComprobante" class="form-label small fw-semibold text-muted">Tipo</label>
+                <select asp-for="TipoComprobante" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="BOLETA">Boleta</option>
+                    <option value="FACTURA">Factura</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label asp-for="EstadoCodigo" class="form-label small fw-semibold text-muted">Estado SUNAT</label>
+                <select asp-for="EstadoCodigo" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="PENDIENTE">Pendiente</option>
+                    <option value="EMITIDO">Emitido</option>
+                    <option value="RECHAZADO">Rechazado</option>
+                </select>
+            </div>
+
+            @if (Model.EsAdmin)
+            {
+                <div class="col-12 col-md-4 col-lg-4">
+                    <label asp-for="TiendaId" class="form-label small fw-semibold text-muted">Tienda</label>
+                    <select asp-for="TiendaId" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach (var tienda in Model.Tiendas)
+                        {
+                            <option value="@tienda.TiendaId">@tienda.Codigo · @tienda.Nombre</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="col-6 col-md-4 col-lg-2">
+                <label asp-for="FechaDesde" class="form-label small fw-semibold text-muted">Desde</label>
+                <input asp-for="FechaDesde" type="date" class="form-control" />
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+                <label asp-for="FechaHasta" class="form-label small fw-semibold text-muted">Hasta</label>
+                <input asp-for="FechaHasta" type="date" class="form-control" />
+            </div>
+
+            <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-dark flex-grow-1">Filtrar</button>
+                @if (Model.TieneFiltrosActivos)
+                {
+                    <a asp-action="Index" class="btn btn-secondary" title="Limpiar filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Comprobantes.Count > 0)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
+        <span>Mostrando <strong class="text-dark">@Model.Paginacion.Desde–@Model.Paginacion.Hasta</strong> de <strong class="text-dark">@Model.Paginacion.TotalRegistros</strong> comprobante(s)</span>
+        <span>
+            Pendientes: <strong class="text-dark">@Model.TotalPendientes</strong>
+            · Emitidos: <strong class="text-dark">@Model.TotalEmitidos</strong>
+            · Rechazados: <strong class="text-dark">@Model.TotalRechazados</strong>
+        </span>
+    </div>
+}
+
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th class="ps-4">Comprobante</th>
+                <th>Pedido / Registro</th>
+                <th>Receptor</th>
+                @if (Model.EsAdmin)
+                {
+                    <th>Tienda</th>
+                }
+                <th>Emisión SUNAT</th>
+                <th class="text-end">Importe</th>
+                <th class="text-center">Estado</th>
+                <th class="text-end pe-4">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Comprobantes.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(Model.EsAdmin ? 8 : 7)" class="text-center py-5 text-muted">
+                        <i class="bi bi-file-earmark-check fs-2 d-block mb-2"></i>
+                        No se encontraron comprobantes con los criterios seleccionados.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Comprobantes)
+                {
+                    var claseTipo = item.TipoComprobante == "FACTURA" ? "bg-dark" : "bg-primary";
+                    var etiquetaTipo = item.TipoComprobante == "FACTURA" ? "FACTURA" : "BOLETA";
+                    var claseEstado = item.ComprobanteEstadoCodigo switch
+                    {
+                        "EMITIDO" => "bg-success",
+                        "RECHAZADO" => "bg-danger",
+                        _ => "bg-warning"
+                    };
+
+                    <tr>
+                        <td class="ps-4 text-nowrap">
+                            <div class="fw-semibold mv-tabular">@item.NumeroComprobante</div>
+                            <span class="badge @claseTipo">@etiquetaTipo</span>
+                        </td>
+                        <td class="text-nowrap">
+                            <div class="fw-medium mv-tabular">@item.NumeroPedido</div>
+                            <small class="text-muted mv-tabular">@item.RegistradoEnPeru.ToString("dd/MM/yyyy HH:mm")</small>
+                        </td>
+                        <td>
+                            <div class="fw-medium">@item.ReceptorNombre</div>
+                            <small class="text-muted mv-tabular">
+                                @(item.ReceptorTipoDoc == "0" ? "Sin documento" : $"{item.ReceptorDocumentoEtiqueta} · {item.ReceptorNumeroDoc}")
+                            </small>
+                        </td>
+                        @if (Model.EsAdmin)
+                        {
+                            <td class="text-nowrap">
+                                <div class="fw-medium">@item.TiendaCodigo</div>
+                                <small class="text-muted">@item.TiendaNombre</small>
+                            </td>
+                        }
+                        <td class="text-nowrap">
+                            @if (item.EmitidoEnPeru.HasValue)
+                            {
+                                <div class="fw-medium mv-tabular">@item.EmitidoEnPeru.Value.ToString("dd/MM/yyyy")</div>
+                                <small class="text-muted mv-tabular">@item.EmitidoEnPeru.Value.ToString("HH:mm")</small>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Sin envío</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="fw-semibold mv-tabular">S/ @item.Total.ToString("N2")</div>
+                            <small class="text-muted mv-tabular">IGV: S/ @item.Igv.ToString("N2")</small>
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <span class="badge @claseEstado">@item.ComprobanteEstadoNombre</span>
+                        </td>
+                        <td class="text-end pe-4 text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button"
+                                        class="btn btn-sm btn-secondary btn-ver-comprobante"
+                                        title="Ver detalle"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalDetalleComprobante"
+                                        data-url="@Url.Action("DetalleJson", "Venta", new { id = item.PedidoId })"
+                                        data-comprobante-url="@Url.Action("Comprobante", "Venta", new { id = item.PedidoId })">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-primary btn-imprimir-doc"
+                                        title="Imprimir comprobante A4"
+                                        data-print-url="@Url.Action("Comprobante", "Venta", new { id = item.PedidoId })">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)
+
+<div class="modal fade" id="modalDetalleComprobante" tabindex="-1" aria-labelledby="modalDetalleComprobanteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h5 class="modal-title fw-bold mb-0 mv-tabular" id="modalDetalleComprobanteLabel">Detalle de Comprobante</h5>
+                        <span class="badge bg-warning d-none" id="compDetalleEstado"></span>
+                    </div>
+                    <small class="text-muted" id="compDetalleSubtitulo"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="compDetalleCargando" class="text-center py-4 text-muted">
+                    Cargando información del comprobante...
+                </div>
+
+                <div id="compDetalleError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                <div id="compDetalleContenido" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="mv-inset h-100">
+                                <div class="small text-muted mb-1">Receptor</div>
+                                <div class="fw-semibold" id="compDetalleReceptorNombre"></div>
+                                <div class="small text-muted mv-tabular" id="compDetalleReceptorDoc"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mv-inset h-100">
+                                <div class="small text-muted mb-1">Emisión y Origen</div>
+                                <div class="fw-semibold" id="compDetalleTienda"></div>
+                                <div class="small text-muted mv-tabular" id="compDetalleOrigen"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">SKU</th>
+                                    <th class="text-center">Und.</th>
+                                    <th>Descripción</th>
+                                    <th class="text-center">Cant.</th>
+                                    <th class="text-end">P. Unit.</th>
+                                    <th class="text-end pe-3">Importe</th>
+                                </tr>
+                            </thead>
+                            <tbody id="compDetalleItemsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <div class="mv-inset h-100">
+                                <div class="small fw-semibold mb-2">Condición de pago: Contado</div>
+                                <div id="compDetallePagosLista" class="d-grid gap-1 small"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="mv-inset h-100">
+                                <div class="d-flex justify-content-between small text-muted mb-1 mv-tabular">
+                                    <span>Op. Gravada</span>
+                                    <span id="compDetalleSubtotal">S/ 0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-muted mb-2 mv-tabular">
+                                    <span>IGV (18%)</span>
+                                    <span id="compDetalleIgv">S/ 0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between fw-bold border-top pt-2 mv-tabular">
+                                    <span>Total</span>
+                                    <span id="compDetalleTotal">S/ 0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary btn-imprimir-doc" id="btnImprimirComprobanteDetalle" data-print-url="">
+                    <i class="bi bi-printer me-1"></i>Imprimir Comprobante
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/venta/imprimir-documento.js" asp-append-version="true"></script>
+    <script src="~/js/comprobante/index.js" asp-append-version="true"></script>
+}
