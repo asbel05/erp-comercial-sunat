@@ -73,6 +73,8 @@ BEGIN
         ce.codigo AS comprobante_estado_codigo,
         ce.nombre AS comprobante_estado_nombre,
         c.emitido_en,
+        c.sunat_codigo_cdr,
+        c.sunat_mensaje,
         c.receptor_tipo_doc,
         c.receptor_numero_doc,
         c.receptor_nombre,

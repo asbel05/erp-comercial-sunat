@@ -330,6 +330,8 @@ BEGIN
         receptor_nombre NVARCHAR(160) NOT NULL,
         emitido_en DATETIME2 NULL,
         comprobante_estado_id TINYINT NOT NULL,
+        sunat_codigo_cdr VARCHAR(30) NULL,
+        sunat_mensaje NVARCHAR(500) NULL,
         CONSTRAINT PK_COMPROBANTE PRIMARY KEY (comprobante_id),
         CONSTRAINT UQ_COMPROBANTE_pedido_id UNIQUE (pedido_id), -- Relación 1 a 1 con PEDIDO
         CONSTRAINT UQ_COMPROBANTE_serie_correlativo UNIQUE (serie_comprobante_id, correlativo),

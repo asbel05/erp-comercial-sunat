@@ -1,0 +1,222 @@
+using Microsoft.Data.SqlClient;
+using MiniVentas.Data;
+using MiniVentas.Dtos.Ventas;
+using MiniVentas.Models.Enums;
+using System.Data;
+
+namespace MiniVentas.Tests.Integracion
+{
+    [Collection(SqlServerTestCollection.Nombre)]
+    [Trait("Categoria", "IntegracionSql")]
+    public class ComprobanteSunatSqlIntegracionTests
+    {
+        private readonly SqlServerTestFixture _fixture;
+
+        public ComprobanteSunatSqlIntegracionTests(SqlServerTestFixture fixture)
+        {
+            _fixture = fixture;
+        }
+
+        [Fact]
+        public async Task RegistrarResultadoSunat_Aceptado_DebeMarcarEmitidoGrabarFechaYCdrYExponerEnConsultas()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-OK");
+
+            var resultado = await EjecutarSpRegistrarResultadoAsync(
+                venta.ComprobanteId,
+                "EMITIDO",
+                "0",
+                $"La Boleta numero {venta.NumeroComprobante} ha sido aceptada");
+
+            Assert.Equal("EMITIDO", resultado.EstadoCodigo);
+            Assert.NotNull(resultado.EmitidoEnUtc);
+            Assert.Equal("0", resultado.SunatCodigoCdr);
+            Assert.Contains(venta.NumeroComprobante, resultado.SunatMensaje);
+
+            var cdrEnObtenerVenta = await LeerCdrDesdeObtenerVentaPorIdAsync(venta.PedidoId);
+            Assert.Equal("0", cdrEnObtenerVenta.Codigo);
+            Assert.Equal(resultado.SunatMensaje, cdrEnObtenerVenta.Mensaje);
+
+            var cdrEnListarComprobantes = await LeerCdrDesdeListarComprobantesAsync(venta.ComprobanteId);
+            Assert.Equal("0", cdrEnListarComprobantes.Codigo);
+            Assert.Equal(resultado.SunatMensaje, cdrEnListarComprobantes.Mensaje);
+        }
+
+        [Fact]
+        public async Task RegistrarResultadoSunat_Rechazado_DebeMarcarRechazadoSinFechaEmision()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-REJ");
+
+            var resultado = await EjecutarSpRegistrarResultadoAsync(
+                venta.ComprobanteId,
+                "RECHAZADO",
+                "2017",
+                "Numero de documento del receptor no valido");
+
+            Assert.Equal("RECHAZADO", resultado.EstadoCodigo);
+            Assert.Null(resultado.EmitidoEnUtc);
+            Assert.Equal("2017", resultado.SunatCodigoCdr);
+            Assert.Equal("Numero de documento del receptor no valido", resultado.SunatMensaje);
+        }
+
+        [Fact]
+        public async Task RegistrarResultadoSunat_ErrorTransitorio_DebeConservarPendienteYPermitirReintento()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-TMP");
+
+            var fallo = await EjecutarSpRegistrarResultadoAsync(
+                venta.ComprobanteId,
+                "PENDIENTE",
+                "HTTP_503",
+                "SUNAT Beta temporalmente no disponible");
+
+            Assert.Equal("PENDIENTE", fallo.EstadoCodigo);
+            Assert.Null(fallo.EmitidoEnUtc);
+            Assert.Equal("HTTP_503", fallo.SunatCodigoCdr);
+            Assert.Equal("SUNAT Beta temporalmente no disponible", fallo.SunatMensaje);
+
+            var reintento = await EjecutarSpRegistrarResultadoAsync(
+                venta.ComprobanteId,
+                "EMITIDO",
+                "0",
+                "Aceptada en segundo intento");
+
+            Assert.Equal("EMITIDO", reintento.EstadoCodigo);
+            Assert.NotNull(reintento.EmitidoEnUtc);
+            Assert.Equal("0", reintento.SunatCodigoCdr);
+            Assert.Equal("Aceptada en segundo intento", reintento.SunatMensaje);
+        }
+
+        [Fact]
+        public async Task RegistrarResultadoSunat_ComprobanteYaEmitido_DebeRechazarCon50041()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-DUP");
+
+            await EjecutarSpRegistrarResultadoAsync(
+                venta.ComprobanteId,
+                "EMITIDO",
+                "0",
+                "Aceptada");
+
+            var ex = await Assert.ThrowsAsync<SqlException>(() =>
+                EjecutarSpRegistrarResultadoAsync(
+                    venta.ComprobanteId,
+                    "RECHAZADO",
+                    "9999",
+                    "Intento de sobrescritura"));
+
+            Assert.Equal(CodigosErrorSql.ComprobanteEstadoNoPendiente, ex.Number);
+        }
+
+        [Fact]
+        public async Task RegistrarResultadoSunat_ComprobanteInexistenteOEstadoInvalido_DebeLanzarErroresControlados()
+        {
+            var exInexistente = await Assert.ThrowsAsync<SqlException>(() =>
+                EjecutarSpRegistrarResultadoAsync(9999999, "EMITIDO", "0", "No existe"));
+            Assert.Equal(CodigosErrorSql.ComprobanteNoEncontrado, exInexistente.Number);
+
+            var venta = await CrearVentaPendienteAsync("SUN-INV");
+            var exEstado = await Assert.ThrowsAsync<SqlException>(() =>
+                EjecutarSpRegistrarResultadoAsync(venta.ComprobanteId, "ANULADO", "0", "Estado no soportado"));
+            Assert.Equal(CodigosErrorSql.ComprobanteEstadoInvalido, exEstado.Number);
+        }
+
+        private async Task<VentaRegistradaDto> CrearVentaPendienteAsync(string prefijo)
+        {
+            var producto = await _fixture.CrearProductoConStockAsync(prefijo, 59.00m, 10m);
+            var (res, venta) = await _fixture.VentaDao.RegistrarVenta(new RegistroVentaDto
+            {
+                OperacionId = Guid.NewGuid(),
+                TiendaId = _fixture.TiendaId,
+                VendedorId = _fixture.VendedorId,
+                ClienteId = _fixture.ClienteVariosId,
+                TipoComprobante = "BOLETA",
+                Detalles =
+                [
+                    new RegistroVentaDetalleDto { ProductoId = producto.ProductoId, Cantidad = 1m }
+                ],
+                Pagos =
+                [
+                    new RegistroVentaPagoDto { MedioPagoId = 1, Monto = 59.00m }
+                ]
+            });
+
+            Assert.Equal(ResultadoOperacionVenta.Exito, res);
+            Assert.NotNull(venta);
+            Assert.Equal("PENDIENTE", venta.ComprobanteEstadoCodigo);
+            return venta;
+        }
+
+        private async Task<(string EstadoCodigo, DateTime? EmitidoEnUtc, string? SunatCodigoCdr, string? SunatMensaje)>
+            EjecutarSpRegistrarResultadoAsync(int comprobanteId, string nuevoEstado, string? codigoCdr, string? mensaje)
+        {
+            await using var conn = _fixture.Conexion.ObtenerConexion();
+            await using var cmd = new SqlCommand("facturacion.sp_RegistrarResultadoSunat", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+            cmd.Parameters.Add("@comprobante_id", SqlDbType.Int).Value = comprobanteId;
+            cmd.Parameters.Add("@nuevo_estado_codigo", SqlDbType.VarChar, 16).Value = nuevoEstado;
+            cmd.Parameters.Add("@sunat_codigo_cdr", SqlDbType.VarChar, 30).Value =
+                string.IsNullOrWhiteSpace(codigoCdr) ? DBNull.Value : codigoCdr;
+            cmd.Parameters.Add("@sunat_mensaje", SqlDbType.NVarChar, 500).Value =
+                string.IsNullOrWhiteSpace(mensaje) ? DBNull.Value : mensaje;
+
+            await conn.OpenAsync();
+            await using var dr = await cmd.ExecuteReaderAsync();
+            Assert.True(await dr.ReadAsync());
+
+            return (
+                (string)dr["comprobante_estado_codigo"],
+                dr["emitido_en"] is DBNull ? null : (DateTime)dr["emitido_en"],
+                dr["sunat_codigo_cdr"] is DBNull ? null : (string)dr["sunat_codigo_cdr"],
+                dr["sunat_mensaje"] is DBNull ? null : (string)dr["sunat_mensaje"]
+            );
+        }
+
+        private async Task<(string? Codigo, string? Mensaje)> LeerCdrDesdeObtenerVentaPorIdAsync(int pedidoId)
+        {
+            await using var conn = _fixture.Conexion.ObtenerConexion();
+            await using var cmd = new SqlCommand("ventas.sp_ObtenerVentaPorId", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+            cmd.Parameters.Add("@pedido_id", SqlDbType.Int).Value = pedidoId;
+
+            await conn.OpenAsync();
+            await using var dr = await cmd.ExecuteReaderAsync();
+            Assert.True(await dr.ReadAsync());
+
+            return (
+                dr["sunat_codigo_cdr"] is DBNull ? null : (string)dr["sunat_codigo_cdr"],
+                dr["sunat_mensaje"] is DBNull ? null : (string)dr["sunat_mensaje"]
+            );
+        }
+
+        private async Task<(string? Codigo, string? Mensaje)> LeerCdrDesdeListarComprobantesAsync(int comprobanteId)
+        {
+            await using var conn = _fixture.Conexion.ObtenerConexion();
+            await using var cmd = new SqlCommand("facturacion.sp_ListarComprobantes", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+            cmd.Parameters.Add("@pagina", SqlDbType.Int).Value = 1;
+            cmd.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = 100;
+
+            await conn.OpenAsync();
+            await using var dr = await cmd.ExecuteReaderAsync();
+            while (await dr.ReadAsync())
+            {
+                if ((int)dr["comprobante_id"] == comprobanteId)
+                {
+                    return (
+                        dr["sunat_codigo_cdr"] is DBNull ? null : (string)dr["sunat_codigo_cdr"],
+                        dr["sunat_mensaje"] is DBNull ? null : (string)dr["sunat_mensaje"]
+                    );
+                }
+            }
+
+            throw new InvalidOperationException($"No se encontró el comprobante {comprobanteId} en sp_ListarComprobantes.");
+        }
+    }
+}

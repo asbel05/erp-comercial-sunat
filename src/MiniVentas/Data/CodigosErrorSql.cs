@@ -37,5 +37,9 @@ namespace MiniVentas.Data
         public const int InventarioProductoInvalido = 50032;
         public const int InventarioTipoMovimientoInvalido = 50033;
         public const int InventarioStockMinimoInvalido = 50034;
+
+        public const int ComprobanteNoEncontrado = 50040;
+        public const int ComprobanteEstadoNoPendiente = 50041;
+        public const int ComprobanteEstadoInvalido = 50042;
     }
 }
