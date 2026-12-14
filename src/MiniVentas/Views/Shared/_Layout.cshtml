@@ -88,7 +88,7 @@
     @await Html.PartialAsync("_Sidebar")
 
     <main class="main-content">
-        <div class="container-fluid p-4">
+        <div class="container-fluid p-3 p-md-4">
             @await Html.PartialAsync("_Notificaciones", NotificacionViewModel.Leer(TempData))
             @RenderBody()
         </div>

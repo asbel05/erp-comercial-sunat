@@ -134,6 +134,12 @@
     flex-shrink: 0;
 }
 
+@media (max-width: 767.98px) {
+    .top-navbar {
+        padding: 0 1rem;
+    }
+}
+
 @media (min-width: 768px) {
     .top-navbar {
         left: var(--sidebar-width);

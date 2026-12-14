@@ -156,8 +156,7 @@
             });
 
             const inputGroup = document.createElement('div');
-            inputGroup.className = 'input-group input-group-sm';
-            inputGroup.style.maxWidth = '132px';
+            inputGroup.className = 'input-group input-group-sm pos-pago-monto';
 
             const prefijo = document.createElement('span');
             prefijo.className = 'input-group-text';
