@@ -16,6 +16,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
             <div class="col-md-4">
                 <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar por Usuario, Nombre, Cód. o Tienda</label>
                 <div class="input-group">
@@ -171,6 +172,8 @@
     </table>
 </div>
 
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)
+
 <div class="modal fade"
      id="modalCambiarEstado"
      tabindex="-1"
@@ -196,6 +199,8 @@
                     <input type="hidden" name="rolId" value="@Model.RolId" />
                     <input type="hidden" name="tiendaId" value="@Model.TiendaId" />
                     <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
+                    <input type="hidden" name="pagina" value="@Model.Paginacion.PaginaActual" />
+                    <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
                     <button type="submit" class="btn" id="btnConfirmarEstado">Confirmar</button>
                 </form>
             </div>

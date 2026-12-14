@@ -1,5 +1,6 @@
 using MiniVentas.Dtos.Inventario;
 using MiniVentas.Models;
+using MiniVentas.ViewModels.Shared;
 
 namespace MiniVentas.ViewModels.Inventario
 {
@@ -17,6 +18,7 @@ namespace MiniVentas.ViewModels.Inventario
         public List<Tienda> Tiendas { get; set; } = [];
         public List<TipoMovimientoStockDto> TiposMovimiento { get; set; } = [];
         public List<MovimientoStockDto> Movimientos { get; set; } = [];
+        public PaginacionViewModel Paginacion { get; set; } = new();
 
         public bool TieneFiltrosActivos =>
             (EsAdmin && TiendaId.HasValue)

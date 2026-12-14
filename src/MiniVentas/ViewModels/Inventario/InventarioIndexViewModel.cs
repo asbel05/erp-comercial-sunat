@@ -1,5 +1,6 @@
 using MiniVentas.Dtos.Inventario;
 using MiniVentas.Models;
+using MiniVentas.ViewModels.Shared;
 
 namespace MiniVentas.ViewModels.Inventario
 {
@@ -16,14 +17,15 @@ namespace MiniVentas.ViewModels.Inventario
         public List<Categoria> Categorias { get; set; } = [];
         public List<TipoMovimientoStockDto> TiposMovimientoManuales { get; set; } = [];
         public List<StockTiendaDto> Items { get; set; } = [];
+        public PaginacionViewModel Paginacion { get; set; } = new();
 
         public bool TieneFiltrosActivos =>
             !string.IsNullOrWhiteSpace(Busqueda)
             || CategoriaId.HasValue
             || !string.IsNullOrWhiteSpace(EstadoStock);
 
-        public int TotalItems => Items.Count;
-        public int TotalAgotados => Items.Count(i => i.EstadoStockCodigo == "AGOTADO");
-        public int TotalBajoMinimo => Items.Count(i => i.EstadoStockCodigo == "BAJO");
+        public int TotalItems => Paginacion.TotalRegistros;
+        public int TotalAgotados { get; set; }
+        public int TotalBajoMinimo { get; set; }
     }
 }

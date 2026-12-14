@@ -7,7 +7,9 @@ GO
 
 CREATE OR ALTER PROCEDURE ventas.sp_ListarTiendas
     @busqueda NVARCHAR(120) = NULL,
-    @solo_activos BIT = NULL
+    @solo_activos BIT = NULL,
+    @pagina INT = NULL,
+    @tamano_pagina INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -16,6 +18,60 @@ BEGIN
 
     DECLARE @patron_codigo VARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN '%' + CAST(@busqueda AS VARCHAR(120)) + '%' END;
     DECLARE @patron_texto NVARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
+
+    IF @pagina IS NULL OR @tamano_pagina IS NULL
+    BEGIN
+        SELECT
+            t.tienda_id,
+            t.codigo,
+            t.nombre,
+            t.direccion,
+            t.telefono,
+            t.activo,
+            sb.serie AS serie_boleta,
+            sf.serie AS serie_factura,
+            ISNULL(vc.total_vendedores, 0) AS total_vendedores
+        FROM ventas.TIENDA t
+        LEFT JOIN facturacion.SERIE_COMPROBANTE sb
+            ON sb.tienda_id = t.tienda_id AND sb.tipo = 'BOLETA' AND sb.activo = 1
+        LEFT JOIN facturacion.SERIE_COMPROBANTE sf
+            ON sf.tienda_id = t.tienda_id AND sf.tipo = 'FACTURA' AND sf.activo = 1
+        LEFT JOIN (
+            SELECT tienda_id, COUNT(1) AS total_vendedores
+            FROM ventas.VENDEDOR
+            GROUP BY tienda_id
+        ) vc ON vc.tienda_id = t.tienda_id
+        WHERE (@solo_activos IS NULL OR t.activo = @solo_activos)
+          AND (
+              @busqueda IS NULL
+              OR t.codigo LIKE @patron_codigo
+              OR t.nombre LIKE @patron_texto
+              OR t.direccion LIKE @patron_texto
+          )
+        ORDER BY t.tienda_id ASC;
+        RETURN;
+    END
+
+    IF @pagina < 1 SET @pagina = 1;
+    IF @tamano_pagina < 1 SET @tamano_pagina = 25;
+    IF @tamano_pagina > 100 SET @tamano_pagina = 100;
+
+    DECLARE @total_registros INT = 0;
+
+    SELECT @total_registros = COUNT(1)
+    FROM ventas.TIENDA t
+    WHERE (@solo_activos IS NULL OR t.activo = @solo_activos)
+      AND (
+          @busqueda IS NULL
+          OR t.codigo LIKE @patron_codigo
+          OR t.nombre LIKE @patron_texto
+          OR t.direccion LIKE @patron_texto
+      );
+
+    DECLARE @total_paginas INT = CASE WHEN @total_registros = 0 THEN 1 ELSE ((@total_registros - 1) / @tamano_pagina) + 1 END;
+    IF @pagina > @total_paginas SET @pagina = @total_paginas;
+
+    DECLARE @offset INT = (@pagina - 1) * @tamano_pagina;
 
     SELECT
         t.tienda_id,
@@ -44,7 +100,13 @@ BEGIN
           OR t.nombre LIKE @patron_texto
           OR t.direccion LIKE @patron_texto
       )
-    ORDER BY t.tienda_id ASC;
+    ORDER BY t.tienda_id ASC
+    OFFSET @offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+
+    SELECT
+        @total_registros AS total_registros,
+        @pagina AS pagina_actual,
+        @tamano_pagina AS tamano_pagina;
 END
 GO
 

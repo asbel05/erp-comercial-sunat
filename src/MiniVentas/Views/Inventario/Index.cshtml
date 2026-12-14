@@ -30,6 +30,7 @@ else
     <div class="card mb-4">
         <div class="card-body">
             <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
                 @if (Model.EsAdmin)
                 {
                     <div class="col-12 col-md-4 col-lg-2">
@@ -88,7 +89,7 @@ else
     @if (Model.TotalItems > 0)
     {
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
-            <span>Mostrando <strong class="text-dark">@Model.TotalItems</strong> producto(s) con control de stock</span>
+            <span>Mostrando <strong class="text-dark">@Model.Paginacion.Desde–@Model.Paginacion.Hasta</strong> de <strong class="text-dark">@Model.TotalItems</strong> producto(s) con control de stock</span>
             <span>
                 Agotados: <strong class="text-dark">@Model.TotalAgotados</strong>
                 · Bajo mínimo: <strong class="text-dark">@Model.TotalBajoMinimo</strong>
@@ -203,6 +204,8 @@ else
             </tbody>
         </table>
     </div>
+
+    @await Html.PartialAsync("_Paginacion", Model.Paginacion)
 }
 
 @if (Model.EsAdmin && Model.TiendaId.HasValue)
@@ -216,6 +219,8 @@ else
                     <input type="hidden" name="busqueda" value="@Model.Busqueda" />
                     <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
                     <input type="hidden" name="estadoStock" value="@Model.EstadoStock" />
+                    <input type="hidden" name="pagina" value="@Model.Paginacion.PaginaActual" />
+                    <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
 
                     <div class="modal-header border-bottom">
                         <div>
@@ -281,6 +286,8 @@ else
                     <input type="hidden" name="busqueda" value="@Model.Busqueda" />
                     <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
                     <input type="hidden" name="estadoStock" value="@Model.EstadoStock" />
+                    <input type="hidden" name="pagina" value="@Model.Paginacion.PaginaActual" />
+                    <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
 
                     <div class="modal-header border-bottom">
                         <div>

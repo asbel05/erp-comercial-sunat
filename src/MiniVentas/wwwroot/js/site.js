@@ -35,4 +35,12 @@
             }
         });
     }
+
+    document.querySelectorAll('select[data-auto-submit="true"]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            if (this.form) {
+                this.form.submit();
+            }
+        });
+    });
 });

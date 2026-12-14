@@ -16,6 +16,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
             <div class="col-12 col-md-6 @(Model.EsAdmin ? "col-lg-4" : "col-lg-6")">
                 <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar pedido, cliente o vendedor</label>
                 <div class="input-group">
@@ -64,7 +65,7 @@
 @if (Model.Ventas.Count > 0)
 {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
-        <span>Mostrando <strong class="text-dark">@Model.Ventas.Count</strong> venta(s)</span>
+        <span>Mostrando <strong class="text-dark">@Model.Paginacion.Desde–@Model.Paginacion.Hasta</strong> de <strong class="text-dark">@Model.Paginacion.TotalRegistros</strong> venta(s)</span>
         <span>Total confirmado: <strong class="text-dark">S/ @Model.TotalAcumulado.ToString("N2")</strong></span>
     </div>
 }
@@ -168,6 +169,8 @@
         </tbody>
     </table>
 </div>
+
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)
 
 <div class="modal fade" id="modalDetalleVenta" tabindex="-1" aria-labelledby="modalDetalleVentaLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">

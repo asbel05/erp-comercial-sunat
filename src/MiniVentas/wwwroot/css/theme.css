@@ -232,8 +232,28 @@ input[type="number"] {
     border-radius: var(--mv-radius);
     color: var(--mv-ink);
     font-size: 0.875rem;
-    padding: 0.525rem 0.8rem;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:not(.form-control-sm) {
+    padding: 0.525rem 0.8rem;
+}
+
+.form-select:not(.form-select-sm) {
+    padding: 0.525rem 2.25rem 0.525rem 0.8rem;
+}
+
+.form-control-sm,
+.form-select-sm {
+    font-size: 0.8125rem;
+    border-radius: var(--mv-radius-sm);
+}
+
+.form-select-sm {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    padding-left: 0.65rem;
+    padding-right: 2rem;
 }
 
 .form-control:hover:not(:disabled),

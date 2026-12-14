@@ -24,6 +24,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Kardex" class="row g-3 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
             @if (Model.ProductoId.HasValue)
             {
                 <input type="hidden" name="productoId" value="@Model.ProductoId" />
@@ -88,7 +89,7 @@
 @if (Model.Movimientos.Count > 0)
 {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
-        <span>Mostrando <strong class="text-dark">@Model.Movimientos.Count</strong> movimiento(s) recientes</span>
+        <span>Mostrando <strong class="text-dark">@Model.Paginacion.Desde–@Model.Paginacion.Hasta</strong> de <strong class="text-dark">@Model.Paginacion.TotalRegistros</strong> movimiento(s)</span>
     </div>
 }
 
@@ -181,3 +182,5 @@
         </tbody>
     </table>
 </div>
+
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)

@@ -16,6 +16,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
             <div class="col-md-6">
                 <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar por N° Documento o Nombre / Razón Social</label>
                 <div class="input-group">
@@ -111,3 +112,5 @@
         </tbody>
     </table>
 </div>
+
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)

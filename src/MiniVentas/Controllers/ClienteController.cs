@@ -4,6 +4,7 @@ using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using MiniVentas.ViewModels.Clientes;
+using MiniVentas.ViewModels.Shared;
 
 namespace MiniVentas.Controllers
 {
@@ -18,14 +19,34 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? busqueda, string? tipoDocumento)
+        public async Task<IActionResult> Index(
+            string? busqueda,
+            string? tipoDocumento,
+            int? pagina,
+            int? tamanoPagina)
         {
-            var clientes = await _clienteDao.Listar(busqueda, tipoDocumento);
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
+
+            var paginado = await _clienteDao.ListarPaginado(busqueda, tipoDocumento, paginaActual, tamano);
             var vm = new ClienteIndexViewModel
             {
                 Busqueda = busqueda,
                 TipoDocumento = tipoDocumento,
-                Clientes = clientes
+                Clientes = paginado.Items,
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginado.PaginaActual,
+                    TamanoPagina = paginado.TamanoPagina,
+                    TotalRegistros = paginado.TotalRegistros,
+                    EtiquetaRegistros = "clientes",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["busqueda"] = busqueda,
+                        ["tipoDocumento"] = tipoDocumento
+                    }
+                }
             };
             return View(vm);
         }

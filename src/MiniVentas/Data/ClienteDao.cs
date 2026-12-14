@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using MiniVentas.Dtos.Comun;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using System.Data;
@@ -35,6 +36,47 @@ namespace MiniVentas.Data
             }
 
             return lista;
+        }
+
+        public async Task<ResultadoPaginadoDto<Cliente>> ListarPaginado(
+            string? busqueda = null,
+            string? tipoDocumento = null,
+            int pagina = 1,
+            int tamanoPagina = 25)
+        {
+            var resultado = new ResultadoPaginadoDto<Cliente>
+            {
+                PaginaActual = pagina,
+                TamanoPagina = tamanoPagina
+            };
+
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ListarClientes", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 160).Value =
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
+            command.Parameters.Add("@tipo_documento", SqlDbType.Char, 1).Value =
+                string.IsNullOrWhiteSpace(tipoDocumento) ? DBNull.Value : tipoDocumento;
+            command.Parameters.Add("@pagina", SqlDbType.Int).Value = pagina;
+            command.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = tamanoPagina;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                resultado.Items.Add(MapearCliente(dr));
+            }
+
+            if (await dr.NextResultAsync() && await dr.ReadAsync())
+            {
+                resultado.TotalRegistros = (int)dr["total_registros"];
+                resultado.PaginaActual = (int)dr["pagina_actual"];
+                resultado.TamanoPagina = (int)dr["tamano_pagina"];
+            }
+
+            return resultado;
         }
 
         public async Task<Cliente?> ObtenerPorId(int clienteId)

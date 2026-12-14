@@ -1,4 +1,5 @@
 ﻿using MiniVentas.Models;
+using MiniVentas.ViewModels.Shared;
 
 namespace MiniVentas.ViewModels.Usuarios
 {
@@ -10,5 +11,6 @@ namespace MiniVentas.ViewModels.Usuarios
         public bool? SoloActivos { get; set; }
         public List<Tienda> Tiendas { get; set; } = [];
         public List<Usuario> Usuarios { get; set; } = [];
+        public PaginacionViewModel Paginacion { get; set; } = new();
     }
 }

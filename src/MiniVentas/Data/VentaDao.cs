@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using MiniVentas.Dtos.Comun;
 using MiniVentas.Dtos.Ventas;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
@@ -89,15 +90,23 @@ namespace MiniVentas.Data
             return await LeerVentaRegistrada(dr);
         }
 
-        public async Task<List<VentaResumenDto>> ListarVentas(
+        public async Task<(ResultadoPaginadoDto<VentaResumenDto> Paginado, decimal TotalConfirmado)> ListarVentas(
             string? busqueda = null,
             int? tiendaId = null,
             string? tipoComprobante = null,
             string? estadoComprobante = null,
             DateOnly? fechaDesde = null,
-            DateOnly? fechaHasta = null)
+            DateOnly? fechaHasta = null,
+            int pagina = 1,
+            int tamanoPagina = 25)
         {
-            var lista = new List<VentaResumenDto>();
+            var resultado = new ResultadoPaginadoDto<VentaResumenDto>
+            {
+                PaginaActual = pagina,
+                TamanoPagina = tamanoPagina
+            };
+            decimal totalConfirmado = 0m;
+
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("ventas.sp_ListarVentas", connection);
 
@@ -114,13 +123,15 @@ namespace MiniVentas.Data
                 fechaDesde.HasValue ? fechaDesde.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
             command.Parameters.Add("@fecha_hasta", SqlDbType.Date).Value =
                 fechaHasta.HasValue ? fechaHasta.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
+            command.Parameters.Add("@pagina", SqlDbType.Int).Value = pagina;
+            command.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = tamanoPagina;
 
             await connection.OpenAsync();
             using var dr = await command.ExecuteReaderAsync();
 
             while (await dr.ReadAsync())
             {
-                lista.Add(new VentaResumenDto
+                resultado.Items.Add(new VentaResumenDto
                 {
                     PedidoId = (int)dr["pedido_id"],
                     RegistradoEnUtc = (DateTime)dr["registrado_en"],
@@ -151,7 +162,15 @@ namespace MiniVentas.Data
                 });
             }
 
-            return lista;
+            if (await dr.NextResultAsync() && await dr.ReadAsync())
+            {
+                resultado.TotalRegistros = (int)dr["total_registros"];
+                resultado.PaginaActual = (int)dr["pagina_actual"];
+                resultado.TamanoPagina = (int)dr["tamano_pagina"];
+                totalConfirmado = (decimal)dr["total_confirmado"];
+            }
+
+            return (resultado, totalConfirmado);
         }
 
         public async Task<(ResultadoOperacionVenta Resultado, VentaRegistradaDto? Venta)> RegistrarVenta(RegistroVentaDto registro)

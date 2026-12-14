@@ -5,6 +5,7 @@ using MiniVentas.Dtos.Comun;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using MiniVentas.Security;
+using MiniVentas.ViewModels.Shared;
 using MiniVentas.ViewModels.Productos;
 
 namespace MiniVentas.Controllers
@@ -23,9 +24,20 @@ namespace MiniVentas.Controllers
         public async Task<IActionResult> Index(
             string? busqueda,
             bool? soloActivos,
-            int? categoriaId)
+            int? categoriaId,
+            int? pagina,
+            int? tamanoPagina)
         {
-            var productos = await _productoDao.Listar(busqueda, soloActivos, categoriaId);
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
+
+            var (paginado, totalActivos) = await _productoDao.ListarPaginado(
+                busqueda,
+                soloActivos,
+                categoriaId,
+                null,
+                paginaActual,
+                tamano);
             var categorias = await _productoDao.ListarCategorias();
 
             var vm = new ProductoIndexViewModel
@@ -34,7 +46,22 @@ namespace MiniVentas.Controllers
                 SoloActivos = soloActivos,
                 CategoriaId = categoriaId,
                 Categorias = categorias,
-                Productos = productos
+                Productos = paginado.Items,
+                TotalActivos = totalActivos,
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginado.PaginaActual,
+                    TamanoPagina = paginado.TamanoPagina,
+                    TotalRegistros = paginado.TotalRegistros,
+                    EtiquetaRegistros = "productos",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["busqueda"] = busqueda,
+                        ["soloActivos"] = soloActivos?.ToString().ToLowerInvariant(),
+                        ["categoriaId"] = categoriaId?.ToString()
+                    }
+                }
             };
 
             return View(vm);
@@ -295,7 +322,9 @@ namespace MiniVentas.Controllers
             bool? activo,
             string? busqueda,
             bool? soloActivos,
-            int? categoriaId)
+            int? categoriaId,
+            int? pagina,
+            int? tamanoPagina)
         {
             if (id <= 0 || activo is null)
                 return BadRequest();
@@ -309,7 +338,7 @@ namespace MiniVentas.Controllers
             else
                 NotificarAviso("Producto desactivado.");
 
-            return RedirectToAction(nameof(Index), new { busqueda, soloActivos, categoriaId });
+            return RedirectToAction(nameof(Index), new { busqueda, soloActivos, categoriaId, pagina, tamanoPagina });
         }
 
         private async Task CargarContextoEdicion(ProductoFormViewModel modelo)

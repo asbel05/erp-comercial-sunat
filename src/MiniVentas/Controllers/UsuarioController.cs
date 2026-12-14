@@ -5,6 +5,7 @@ using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using MiniVentas.Security;
+using MiniVentas.ViewModels.Shared;
 using MiniVentas.ViewModels.Usuarios;
 
 namespace MiniVentas.Controllers
@@ -24,9 +25,18 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? busqueda, byte? rolId, int? tiendaId, bool? soloActivos)
+        public async Task<IActionResult> Index(
+            string? busqueda,
+            byte? rolId,
+            int? tiendaId,
+            bool? soloActivos,
+            int? pagina,
+            int? tamanoPagina)
         {
-            var usuarios = await _usuarioDao.Listar(busqueda, rolId, tiendaId, soloActivos);
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
+
+            var paginado = await _usuarioDao.ListarPaginado(busqueda, rolId, tiendaId, soloActivos, paginaActual, tamano);
             var tiendas = await _tiendaDao.Listar();
             var vm = new UsuarioIndexViewModel
             {
@@ -35,7 +45,22 @@ namespace MiniVentas.Controllers
                 TiendaId = tiendaId,
                 SoloActivos = soloActivos,
                 Tiendas = tiendas,
-                Usuarios = usuarios
+                Usuarios = paginado.Items,
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginado.PaginaActual,
+                    TamanoPagina = paginado.TamanoPagina,
+                    TotalRegistros = paginado.TotalRegistros,
+                    EtiquetaRegistros = "usuarios",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["busqueda"] = busqueda,
+                        ["rolId"] = rolId?.ToString(),
+                        ["tiendaId"] = tiendaId?.ToString(),
+                        ["soloActivos"] = soloActivos?.ToString().ToLowerInvariant()
+                    }
+                }
             };
             return View(vm);
         }
@@ -142,7 +167,7 @@ namespace MiniVentas.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, byte? rolId, int? tiendaId, bool? soloActivos)
+        public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, byte? rolId, int? tiendaId, bool? soloActivos, int? pagina, int? tamanoPagina)
         {
             if (id <= 0 || activo is null)
                 return BadRequest();
@@ -150,7 +175,7 @@ namespace MiniVentas.Controllers
             if (!activo.Value && EsUsuarioActual(id))
             {
                 NotificarAviso("No puedes desactivar tu propia cuenta en sesión.");
-                return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos });
+                return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos, pagina, tamanoPagina });
             }
 
             var resultado = await _usuarioDao.CambiarEstado(id, activo.Value);
@@ -162,7 +187,7 @@ namespace MiniVentas.Controllers
             else
                 NotificarAviso("Usuario desactivado.");
 
-            return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos });
+            return RedirectToAction(nameof(Index), new { busqueda, rolId, tiendaId, soloActivos, pagina, tamanoPagina });
         }
 
         private async Task<List<Tienda>> ObtenerTiendasParaEdicion(int? tiendaActualId)

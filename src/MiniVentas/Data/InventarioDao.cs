@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using MiniVentas.Dtos.Comun;
 using MiniVentas.Dtos.Inventario;
 using MiniVentas.Models.Enums;
 using System.Data;
@@ -40,13 +41,22 @@ namespace MiniVentas.Data
             return lista;
         }
 
-        public async Task<List<StockTiendaDto>> ListarStockPorTienda(
+        public async Task<(ResultadoPaginadoDto<StockTiendaDto> Paginado, int TotalAgotados, int TotalBajoMinimo)> ListarStockPorTienda(
             int tiendaId,
             string? busqueda = null,
             int? categoriaId = null,
-            string? estadoStock = null)
+            string? estadoStock = null,
+            int pagina = 1,
+            int tamanoPagina = 25)
         {
-            var lista = new List<StockTiendaDto>();
+            var resultado = new ResultadoPaginadoDto<StockTiendaDto>
+            {
+                PaginaActual = pagina,
+                TamanoPagina = tamanoPagina
+            };
+            int totalAgotados = 0;
+            int totalBajoMinimo = 0;
+
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("inventario.sp_ListarStockPorTienda", connection);
 
@@ -58,13 +68,15 @@ namespace MiniVentas.Data
                 categoriaId.HasValue ? categoriaId.Value : DBNull.Value;
             command.Parameters.Add("@estado_stock", SqlDbType.VarChar, 16).Value =
                 string.IsNullOrWhiteSpace(estadoStock) ? DBNull.Value : estadoStock.Trim();
+            command.Parameters.Add("@pagina", SqlDbType.Int).Value = pagina;
+            command.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = tamanoPagina;
 
             await connection.OpenAsync();
             using var dr = await command.ExecuteReaderAsync();
 
             while (await dr.ReadAsync())
             {
-                lista.Add(new StockTiendaDto
+                resultado.Items.Add(new StockTiendaDto
                 {
                     TiendaId = (int)dr["tienda_id"],
                     TiendaCodigo = (string)dr["tienda_codigo"],
@@ -84,7 +96,16 @@ namespace MiniVentas.Data
                 });
             }
 
-            return lista;
+            if (await dr.NextResultAsync() && await dr.ReadAsync())
+            {
+                resultado.TotalRegistros = (int)dr["total_registros"];
+                resultado.PaginaActual = (int)dr["pagina_actual"];
+                resultado.TamanoPagina = (int)dr["tamano_pagina"];
+                totalAgotados = (int)dr["total_agotados"];
+                totalBajoMinimo = (int)dr["total_bajo_minimo"];
+            }
+
+            return (resultado, totalAgotados, totalBajoMinimo);
         }
 
         public async Task<ResultadoOperacionInventario> RegistrarMovimiento(RegistroMovimientoStockDto dto)
@@ -152,15 +173,22 @@ namespace MiniVentas.Data
             }
         }
 
-        public async Task<List<MovimientoStockDto>> ListarKardex(
+        public async Task<ResultadoPaginadoDto<MovimientoStockDto>> ListarKardex(
             int? tiendaId = null,
             int? productoId = null,
             byte? tipoMovimientoId = null,
             string? busqueda = null,
             DateOnly? fechaDesde = null,
-            DateOnly? fechaHasta = null)
+            DateOnly? fechaHasta = null,
+            int pagina = 1,
+            int tamanoPagina = 25)
         {
-            var lista = new List<MovimientoStockDto>();
+            var resultado = new ResultadoPaginadoDto<MovimientoStockDto>
+            {
+                PaginaActual = pagina,
+                TamanoPagina = tamanoPagina
+            };
+
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("inventario.sp_ListarKardex", connection);
 
@@ -177,13 +205,15 @@ namespace MiniVentas.Data
                 fechaDesde.HasValue ? fechaDesde.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
             command.Parameters.Add("@fecha_hasta", SqlDbType.Date).Value =
                 fechaHasta.HasValue ? fechaHasta.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
+            command.Parameters.Add("@pagina", SqlDbType.Int).Value = pagina;
+            command.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = tamanoPagina;
 
             await connection.OpenAsync();
             using var dr = await command.ExecuteReaderAsync();
 
             while (await dr.ReadAsync())
             {
-                lista.Add(new MovimientoStockDto
+                resultado.Items.Add(new MovimientoStockDto
                 {
                     MovimientoStockId = (int)dr["movimiento_stock_id"],
                     RegistradoEnUtc = (DateTime)dr["registrado_en"],
@@ -208,7 +238,14 @@ namespace MiniVentas.Data
                 });
             }
 
-            return lista;
+            if (await dr.NextResultAsync() && await dr.ReadAsync())
+            {
+                resultado.TotalRegistros = (int)dr["total_registros"];
+                resultado.PaginaActual = (int)dr["pagina_actual"];
+                resultado.TamanoPagina = (int)dr["tamano_pagina"];
+            }
+
+            return resultado;
         }
 
         private static ResultadoOperacionInventario? MapearErrorSql(int codigo) => codigo switch

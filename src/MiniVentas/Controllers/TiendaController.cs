@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
+using MiniVentas.ViewModels.Shared;
 using MiniVentas.ViewModels.Tiendas;
 
 namespace MiniVentas.Controllers
@@ -18,14 +19,34 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? busqueda, bool? soloActivos)
+        public async Task<IActionResult> Index(
+            string? busqueda,
+            bool? soloActivos,
+            int? pagina,
+            int? tamanoPagina)
         {
-            var tiendas = await _tiendaDao.Listar(busqueda, soloActivos);
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
+
+            var paginado = await _tiendaDao.ListarPaginado(busqueda, soloActivos, paginaActual, tamano);
             var vm = new TiendaIndexViewModel
             {
                 Busqueda = busqueda,
                 SoloActivos = soloActivos,
-                Tiendas = tiendas
+                Tiendas = paginado.Items,
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginado.PaginaActual,
+                    TamanoPagina = paginado.TamanoPagina,
+                    TotalRegistros = paginado.TotalRegistros,
+                    EtiquetaRegistros = "tiendas",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["busqueda"] = busqueda,
+                        ["soloActivos"] = soloActivos?.ToString().ToLowerInvariant()
+                    }
+                }
             };
             return View(vm);
         }
@@ -118,7 +139,7 @@ namespace MiniVentas.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, bool? soloActivos)
+        public async Task<IActionResult> CambiarEstado(int id, bool? activo, string? busqueda, bool? soloActivos, int? pagina, int? tamanoPagina)
         {
             if (id <= 0 || activo is null)
                 return BadRequest();
@@ -140,7 +161,7 @@ namespace MiniVentas.Controllers
                 NotificarAviso("Tienda desactivada.");
             }
 
-            return RedirectToAction(nameof(Index), new { busqueda, soloActivos });
+            return RedirectToAction(nameof(Index), new { busqueda, soloActivos, pagina, tamanoPagina });
         }
 
         private static Tienda MapearTienda(TiendaFormViewModel modelo) => new()

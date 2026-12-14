@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using MiniVentas.Dtos.Comun;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using System.Data;
@@ -46,6 +47,58 @@ namespace MiniVentas.Data
             }
 
             return lista;
+        }
+
+        public async Task<ResultadoPaginadoDto<Tienda>> ListarPaginado(
+            string? busqueda = null,
+            bool? soloActivos = null,
+            int pagina = 1,
+            int tamanoPagina = 25)
+        {
+            var resultado = new ResultadoPaginadoDto<Tienda>
+            {
+                PaginaActual = pagina,
+                TamanoPagina = tamanoPagina
+            };
+
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("ventas.sp_ListarTiendas", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@busqueda", SqlDbType.NVarChar, 120).Value =
+                string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : busqueda;
+            command.Parameters.Add("@solo_activos", SqlDbType.Bit).Value =
+                soloActivos.HasValue ? soloActivos.Value : DBNull.Value;
+            command.Parameters.Add("@pagina", SqlDbType.Int).Value = pagina;
+            command.Parameters.Add("@tamano_pagina", SqlDbType.Int).Value = tamanoPagina;
+
+            await connection.OpenAsync();
+            using var dr = await command.ExecuteReaderAsync();
+
+            while (await dr.ReadAsync())
+            {
+                resultado.Items.Add(new Tienda
+                {
+                    TiendaId = (int)dr["tienda_id"],
+                    Codigo = (string)dr["codigo"],
+                    Nombre = (string)dr["nombre"],
+                    Direccion = (string)dr["direccion"],
+                    Telefono = dr["telefono"] is DBNull ? null : (string)dr["telefono"],
+                    Activo = (bool)dr["activo"],
+                    SerieBoleta = dr["serie_boleta"] is DBNull ? null : (string)dr["serie_boleta"],
+                    SerieFactura = dr["serie_factura"] is DBNull ? null : (string)dr["serie_factura"],
+                    TotalVendedores = (int)dr["total_vendedores"]
+                });
+            }
+
+            if (await dr.NextResultAsync() && await dr.ReadAsync())
+            {
+                resultado.TotalRegistros = (int)dr["total_registros"];
+                resultado.PaginaActual = (int)dr["pagina_actual"];
+                resultado.TamanoPagina = (int)dr["tamano_pagina"];
+            }
+
+            return resultado;
         }
 
         public async Task<Tienda?> ObtenerPorId(int tiendaId)

@@ -1,5 +1,6 @@
 using MiniVentas.Dtos.Ventas;
 using MiniVentas.Models;
+using MiniVentas.ViewModels.Shared;
 
 namespace MiniVentas.ViewModels.Ventas
 {
@@ -13,6 +14,7 @@ namespace MiniVentas.ViewModels.Ventas
         public bool EsAdmin { get; set; }
         public List<Tienda> Tiendas { get; set; } = [];
         public List<VentaResumenDto> Ventas { get; set; } = [];
+        public PaginacionViewModel Paginacion { get; set; } = new();
 
         public bool TieneFiltrosActivos =>
             !string.IsNullOrWhiteSpace(Busqueda)
@@ -20,8 +22,6 @@ namespace MiniVentas.ViewModels.Ventas
             || FechaDesde.HasValue
             || FechaHasta.HasValue;
 
-        public decimal TotalAcumulado => Ventas
-            .Where(v => v.PedidoEstadoCodigo == "CONFIRMADO")
-            .Sum(v => v.Total);
+        public decimal TotalAcumulado { get; set; }
     }
 }

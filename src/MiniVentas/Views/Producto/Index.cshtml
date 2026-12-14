@@ -29,6 +29,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" asp-action="Index" class="row g-3 align-items-end">
+            <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
             <div class="col-12 col-md-6 col-lg-5">
                 <label asp-for="Busqueda" class="form-label small fw-semibold text-muted">Buscar SKU, cód. barras, nombre o marca</label>
                 <div class="input-group">
@@ -70,7 +71,7 @@
 @if (Model.TotalProductos > 0)
 {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted mv-tabular">
-        <span>Mostrando <strong class="text-dark">@Model.TotalProductos</strong> producto(s)</span>
+        <span>Mostrando <strong class="text-dark">@Model.Paginacion.Desde–@Model.Paginacion.Hasta</strong> de <strong class="text-dark">@Model.TotalProductos</strong> producto(s)</span>
         <span>Activos: <strong class="text-dark">@Model.TotalActivos</strong></span>
     </div>
 }
@@ -223,6 +224,8 @@
     </table>
 </div>
 
+@await Html.PartialAsync("_Paginacion", Model.Paginacion)
+
 <div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="modalHistorialPreciosLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
@@ -366,6 +369,8 @@
                     <input type="hidden" name="busqueda" value="@Model.Busqueda" />
                     <input type="hidden" name="soloActivos" value="@(Model.SoloActivos?.ToString().ToLowerInvariant())" />
                     <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
+                    <input type="hidden" name="pagina" value="@Model.Paginacion.PaginaActual" />
+                    <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.TamanoPagina" />
                     <button type="submit" class="btn" id="btnConfirmarEstado">Confirmar</button>
                 </form>
             </div>

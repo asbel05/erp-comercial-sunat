@@ -10,7 +10,9 @@ GO
 
 CREATE OR ALTER PROCEDURE ventas.sp_ListarClientes
     @busqueda NVARCHAR(160) = NULL,
-    @tipo_documento CHAR(1) = NULL
+    @tipo_documento CHAR(1) = NULL,
+    @pagina INT = NULL,
+    @tamano_pagina INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -20,6 +22,40 @@ BEGIN
 
     DECLARE @patron_doc VARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN '%' + CAST(@busqueda AS VARCHAR(120)) + '%' END;
     DECLARE @patron_nombre NVARCHAR(162) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
+
+    IF @pagina IS NULL OR @tamano_pagina IS NULL
+    BEGIN
+        SELECT
+            cliente_id,
+            tipo_documento,
+            numero_documento,
+            nombre,
+            origen_datos,
+            consultado_en
+        FROM ventas.CLIENTE
+        WHERE tipo_documento <> '0'
+          AND (@tipo_documento IS NULL OR tipo_documento = @tipo_documento)
+          AND (@busqueda IS NULL OR numero_documento LIKE @patron_doc OR nombre LIKE @patron_nombre)
+        ORDER BY cliente_id DESC;
+        RETURN;
+    END
+
+    IF @pagina < 1 SET @pagina = 1;
+    IF @tamano_pagina < 1 SET @tamano_pagina = 25;
+    IF @tamano_pagina > 100 SET @tamano_pagina = 100;
+
+    DECLARE @total_registros INT = 0;
+
+    SELECT @total_registros = COUNT(1)
+    FROM ventas.CLIENTE
+    WHERE tipo_documento <> '0'
+      AND (@tipo_documento IS NULL OR tipo_documento = @tipo_documento)
+      AND (@busqueda IS NULL OR numero_documento LIKE @patron_doc OR nombre LIKE @patron_nombre);
+
+    DECLARE @total_paginas INT = CASE WHEN @total_registros = 0 THEN 1 ELSE ((@total_registros - 1) / @tamano_pagina) + 1 END;
+    IF @pagina > @total_paginas SET @pagina = @total_paginas;
+
+    DECLARE @offset INT = (@pagina - 1) * @tamano_pagina;
 
     SELECT
         cliente_id,
@@ -32,7 +68,13 @@ BEGIN
     WHERE tipo_documento <> '0'
       AND (@tipo_documento IS NULL OR tipo_documento = @tipo_documento)
       AND (@busqueda IS NULL OR numero_documento LIKE @patron_doc OR nombre LIKE @patron_nombre)
-    ORDER BY cliente_id DESC;
+    ORDER BY cliente_id DESC
+    OFFSET @offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+
+    SELECT
+        @total_registros AS total_registros,
+        @pagina AS pagina_actual,
+        @tamano_pagina AS tamano_pagina;
 END
 GO
 

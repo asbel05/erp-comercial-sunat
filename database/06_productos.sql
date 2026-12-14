@@ -9,7 +9,9 @@ CREATE OR ALTER PROCEDURE inventario.sp_ListarProductos
     @busqueda NVARCHAR(120) = NULL,
     @solo_activos BIT = NULL,
     @categoria_id INT = NULL,
-    @tipo_afectacion_igv CHAR(2) = NULL
+    @tipo_afectacion_igv CHAR(2) = NULL,
+    @pagina INT = NULL,
+    @tamano_pagina INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -19,6 +21,66 @@ BEGIN
 
     DECLARE @patron_codigo VARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN '%' + CAST(@busqueda AS VARCHAR(120)) + '%' END;
     DECLARE @patron_texto NVARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
+
+    IF @pagina IS NULL OR @tamano_pagina IS NULL
+    BEGIN
+        SELECT
+            p.producto_id,
+            p.sku,
+            p.nombre,
+            p.precio_venta,
+            p.activo,
+            p.categoria_id,
+            c.codigo AS categoria_codigo,
+            c.nombre AS categoria_nombre,
+            p.codigo_barras,
+            p.marca,
+            p.unidad_medida,
+            p.tipo_afectacion_igv,
+            p.precio_costo,
+            p.controla_stock
+        FROM inventario.PRODUCTO p
+        LEFT JOIN inventario.CATEGORIA c ON p.categoria_id = c.categoria_id
+        WHERE (@solo_activos IS NULL OR p.activo = @solo_activos)
+          AND (@categoria_id IS NULL OR p.categoria_id = @categoria_id)
+          AND (@tipo_afectacion_igv IS NULL OR p.tipo_afectacion_igv = @tipo_afectacion_igv)
+          AND (
+              @busqueda IS NULL
+              OR p.sku LIKE @patron_codigo
+              OR p.codigo_barras LIKE @patron_codigo
+              OR p.nombre LIKE @patron_texto
+              OR p.marca LIKE @patron_texto
+          )
+        ORDER BY p.producto_id DESC;
+        RETURN;
+    END
+
+    IF @pagina < 1 SET @pagina = 1;
+    IF @tamano_pagina < 1 SET @tamano_pagina = 25;
+    IF @tamano_pagina > 100 SET @tamano_pagina = 100;
+
+    DECLARE @total_registros INT = 0;
+    DECLARE @total_activos INT = 0;
+
+    SELECT
+        @total_registros = COUNT(1),
+        @total_activos = ISNULL(SUM(CASE WHEN p.activo = 1 THEN 1 ELSE 0 END), 0)
+    FROM inventario.PRODUCTO p
+    WHERE (@solo_activos IS NULL OR p.activo = @solo_activos)
+      AND (@categoria_id IS NULL OR p.categoria_id = @categoria_id)
+      AND (@tipo_afectacion_igv IS NULL OR p.tipo_afectacion_igv = @tipo_afectacion_igv)
+      AND (
+          @busqueda IS NULL
+          OR p.sku LIKE @patron_codigo
+          OR p.codigo_barras LIKE @patron_codigo
+          OR p.nombre LIKE @patron_texto
+          OR p.marca LIKE @patron_texto
+      );
+
+    DECLARE @total_paginas INT = CASE WHEN @total_registros = 0 THEN 1 ELSE ((@total_registros - 1) / @tamano_pagina) + 1 END;
+    IF @pagina > @total_paginas SET @pagina = @total_paginas;
+
+    DECLARE @offset INT = (@pagina - 1) * @tamano_pagina;
 
     SELECT
         p.producto_id,
@@ -47,7 +109,14 @@ BEGIN
           OR p.nombre LIKE @patron_texto
           OR p.marca LIKE @patron_texto
       )
-    ORDER BY p.producto_id DESC;
+    ORDER BY p.producto_id DESC
+    OFFSET @offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+
+    SELECT
+        @total_registros AS total_registros,
+        @pagina AS pagina_actual,
+        @tamano_pagina AS tamano_pagina,
+        @total_activos AS total_activos;
 END
 GO
 

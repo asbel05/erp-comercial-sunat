@@ -1,0 +1,111 @@
+@model MiniVentas.ViewModels.Shared.PaginacionViewModel
+
+@if (Model.TotalRegistros > 0)
+{
+    var paginas = Model.ObtenerPaginasVisibles();
+    var controlador = string.IsNullOrWhiteSpace(Model.Controlador)
+        ? ViewContext.RouteData.Values["controller"]?.ToString()
+        : Model.Controlador;
+
+    <div class="mv-pagination-bar">
+        <div class="d-flex flex-wrap align-items-center gap-3 text-muted mv-tabular">
+            <span>
+                Mostrando <strong class="text-dark">@Model.Desde–@Model.Hasta</strong> de <strong class="text-dark">@Model.TotalRegistros</strong> @Model.EtiquetaRegistros
+            </span>
+
+            <form method="get" asp-action="@Model.Accion" asp-controller="@controlador" class="d-inline-flex align-items-center gap-2 m-0">
+                @foreach (var kv in Model.ParametrosRuta)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Value))
+                    {
+                        <input type="hidden" name="@kv.Key" value="@kv.Value" />
+                    }
+                }
+                <input type="hidden" name="pagina" value="1" />
+                <select name="tamanoPagina"
+                        class="form-select form-select-sm w-auto"
+                        aria-label="Registros por página"
+                        data-auto-submit="true">
+                    @foreach (var tamano in MiniVentas.ViewModels.Shared.PaginacionViewModel.TamanosDisponibles)
+                    {
+                        <option value="@tamano" selected="@(Model.TamanoPagina == tamano)">@tamano por página</option>
+                    }
+                </select>
+            </form>
+        </div>
+
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav aria-label="Paginación">
+                <ul class="pagination mb-0">
+                    <li class="page-item @(!Model.TieneAnterior ? "disabled" : "")">
+                        @if (Model.TieneAnterior)
+                        {
+                            <a class="page-link"
+                               asp-action="@Model.Accion"
+                               asp-controller="@controlador"
+                               asp-all-route-data="@Model.ConstruirRuta(Model.PaginaActual - 1)">
+                                <i class="bi bi-chevron-left"></i>
+                                <span class="d-none d-sm-inline ms-1">Anterior</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="page-link">
+                                <i class="bi bi-chevron-left"></i>
+                                <span class="d-none d-sm-inline ms-1">Anterior</span>
+                            </span>
+                        }
+                    </li>
+
+                    @foreach (var num in paginas)
+                    {
+                        if (!num.HasValue)
+                        {
+                            <li class="page-item disabled">
+                                <span class="page-link">…</span>
+                            </li>
+                        }
+                        else if (num.Value == Model.PaginaActual)
+                        {
+                            <li class="page-item active" aria-current="page">
+                                <span class="page-link">@num.Value</span>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="page-item">
+                                <a class="page-link"
+                                   asp-action="@Model.Accion"
+                                   asp-controller="@controlador"
+                                   asp-all-route-data="@Model.ConstruirRuta(num.Value)">
+                                    @num.Value
+                                </a>
+                            </li>
+                        }
+                    }
+
+                    <li class="page-item @(!Model.TieneSiguiente ? "disabled" : "")">
+                        @if (Model.TieneSiguiente)
+                        {
+                            <a class="page-link"
+                               asp-action="@Model.Accion"
+                               asp-controller="@controlador"
+                               asp-all-route-data="@Model.ConstruirRuta(Model.PaginaActual + 1)">
+                                <span class="d-none d-sm-inline me-1">Siguiente</span>
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="page-link">
+                                <span class="d-none d-sm-inline me-1">Siguiente</span>
+                                <i class="bi bi-chevron-right"></i>
+                            </span>
+                        }
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}

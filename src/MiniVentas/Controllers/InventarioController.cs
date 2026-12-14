@@ -4,6 +4,7 @@ using MiniVentas.Data;
 using MiniVentas.Dtos.Inventario;
 using MiniVentas.Models.Enums;
 using MiniVentas.Security;
+using MiniVentas.ViewModels.Shared;
 using MiniVentas.ViewModels.Inventario;
 
 namespace MiniVentas.Controllers
@@ -30,9 +31,14 @@ namespace MiniVentas.Controllers
             int? tiendaId,
             string? busqueda,
             int? categoriaId,
-            string? estadoStock)
+            string? estadoStock,
+            int? pagina,
+            int? tamanoPagina)
         {
             bool esAdmin = User.IsInRole("ADMIN");
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
+
             var tiendas = await _tiendaDao.Listar(soloActivos: true);
 
             int? tiendaSeleccionadaId = esAdmin
@@ -61,16 +67,39 @@ namespace MiniVentas.Controllers
                 Categorias = await _productoDao.ListarCategorias(),
                 TiposMovimientoManuales = esAdmin
                     ? await _inventarioDao.ListarTiposMovimiento(soloManuales: true)
-                    : []
+                    : [],
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginaActual,
+                    TamanoPagina = tamano,
+                    EtiquetaRegistros = "productos",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["tiendaId"] = esAdmin ? tiendaSeleccionadaId?.ToString() : null,
+                        ["busqueda"] = busqueda,
+                        ["categoriaId"] = categoriaId?.ToString(),
+                        ["estadoStock"] = estadoStock
+                    }
+                }
             };
 
             if (tiendaSeleccionadaId.HasValue)
             {
-                vm.Items = await _inventarioDao.ListarStockPorTienda(
+                var (paginado, totalAgotados, totalBajoMinimo) = await _inventarioDao.ListarStockPorTienda(
                     tiendaSeleccionadaId.Value,
                     busqueda,
                     categoriaId,
-                    estadoStock);
+                    estadoStock,
+                    paginaActual,
+                    tamano);
+
+                vm.Items = paginado.Items;
+                vm.TotalAgotados = totalAgotados;
+                vm.TotalBajoMinimo = totalBajoMinimo;
+                vm.Paginacion.PaginaActual = paginado.PaginaActual;
+                vm.Paginacion.TamanoPagina = paginado.TamanoPagina;
+                vm.Paginacion.TotalRegistros = paginado.TotalRegistros;
             }
 
             return View(vm);
@@ -83,9 +112,13 @@ namespace MiniVentas.Controllers
             byte? tipoMovimientoId,
             string? busqueda,
             DateOnly? fechaDesde,
-            DateOnly? fechaHasta)
+            DateOnly? fechaHasta,
+            int? pagina,
+            int? tamanoPagina)
         {
             bool esAdmin = User.IsInRole("ADMIN");
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
             int? tiendaFiltro = esAdmin ? tiendaId : SesionUsuario.ObtenerTiendaId(User);
 
             string? productoEtiqueta = null;
@@ -109,18 +142,41 @@ namespace MiniVentas.Controllers
                 FechaHasta = fechaHasta,
                 EsAdmin = esAdmin,
                 Tiendas = esAdmin ? await _tiendaDao.Listar() : [],
-                TiposMovimiento = await _inventarioDao.ListarTiposMovimiento()
+                TiposMovimiento = await _inventarioDao.ListarTiposMovimiento(),
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginaActual,
+                    TamanoPagina = tamano,
+                    EtiquetaRegistros = "movimientos",
+                    Accion = "Kardex",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["tiendaId"] = esAdmin ? tiendaId?.ToString() : null,
+                        ["productoId"] = productoId?.ToString(),
+                        ["tipoMovimientoId"] = tipoMovimientoId?.ToString(),
+                        ["busqueda"] = busqueda,
+                        ["fechaDesde"] = fechaDesde?.ToString("yyyy-MM-dd"),
+                        ["fechaHasta"] = fechaHasta?.ToString("yyyy-MM-dd")
+                    }
+                }
             };
 
             if (esAdmin || tiendaFiltro.HasValue)
             {
-                vm.Movimientos = await _inventarioDao.ListarKardex(
+                var paginado = await _inventarioDao.ListarKardex(
                     tiendaFiltro,
                     productoId,
                     tipoMovimientoId,
                     busqueda,
                     fechaDesde,
-                    fechaHasta);
+                    fechaHasta,
+                    paginaActual,
+                    tamano);
+
+                vm.Movimientos = paginado.Items;
+                vm.Paginacion.PaginaActual = paginado.PaginaActual;
+                vm.Paginacion.TamanoPagina = paginado.TamanoPagina;
+                vm.Paginacion.TotalRegistros = paginado.TotalRegistros;
             }
 
             return View(vm);
@@ -138,12 +194,14 @@ namespace MiniVentas.Controllers
             string? observacion,
             string? busqueda,
             int? categoriaId,
-            string? estadoStock)
+            string? estadoStock,
+            int? pagina,
+            int? tamanoPagina)
         {
             if (tiendaId <= 0 || productoId <= 0 || tipoMovimientoId == 0 || !cantidad.HasValue || cantidad.Value <= 0)
             {
                 NotificarAviso("Completa los datos válidos del movimiento (cantidad mayor a cero).");
-                return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock });
+                return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock, pagina, tamanoPagina });
             }
 
             var resultado = await _inventarioDao.RegistrarMovimiento(new RegistroMovimientoStockDto
@@ -166,7 +224,7 @@ namespace MiniVentas.Controllers
                 NotificarAviso(ObtenerMensajeError(resultado));
             }
 
-            return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock });
+            return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock, pagina, tamanoPagina });
         }
 
         [HttpPost]
@@ -178,12 +236,14 @@ namespace MiniVentas.Controllers
             decimal? stockMinimo,
             string? busqueda,
             int? categoriaId,
-            string? estadoStock)
+            string? estadoStock,
+            int? pagina,
+            int? tamanoPagina)
         {
             if (tiendaId <= 0 || productoId <= 0 || !stockMinimo.HasValue || stockMinimo.Value < 0)
             {
                 NotificarAviso("Ingresa un stock mínimo válido (mayor o igual a cero).");
-                return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock });
+                return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock, pagina, tamanoPagina });
             }
 
             var resultado = await _inventarioDao.ActualizarStockMinimo(tiendaId, productoId, stockMinimo.Value);
@@ -196,7 +256,7 @@ namespace MiniVentas.Controllers
                 NotificarAviso(ObtenerMensajeError(resultado));
             }
 
-            return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock });
+            return RedirectToAction(nameof(Index), new { tiendaId, busqueda, categoriaId, estadoStock, pagina, tamanoPagina });
         }
 
         private static string ObtenerMensajeError(ResultadoOperacionInventario resultado) => resultado switch

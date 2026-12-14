@@ -595,7 +595,9 @@ CREATE OR ALTER PROCEDURE ventas.sp_ListarVentas
     @tipo_comprobante VARCHAR(8) = NULL,
     @comprobante_estado_codigo VARCHAR(16) = NULL,
     @fecha_desde DATE = NULL,
-    @fecha_hasta DATE = NULL
+    @fecha_hasta DATE = NULL,
+    @pagina INT = 1,
+    @tamano_pagina INT = 25
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -604,12 +606,49 @@ BEGIN
     SET @tipo_comprobante = UPPER(NULLIF(TRIM(@tipo_comprobante), ''));
     SET @comprobante_estado_codigo = UPPER(NULLIF(TRIM(@comprobante_estado_codigo), ''));
 
+    IF @pagina IS NULL OR @pagina < 1 SET @pagina = 1;
+    IF @tamano_pagina IS NULL OR @tamano_pagina < 1 SET @tamano_pagina = 25;
+    IF @tamano_pagina > 100 SET @tamano_pagina = 100;
+
     DECLARE @patron_texto NVARCHAR(162) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
     DECLARE @patron_codigo VARCHAR(162) = CASE WHEN @busqueda IS NOT NULL THEN '%' + CAST(@busqueda AS VARCHAR(160)) + '%' END;
     DECLARE @desde_utc DATETIME2 = CASE WHEN @fecha_desde IS NOT NULL THEN DATEADD(HOUR, 5, CAST(@fecha_desde AS DATETIME2)) END;
     DECLARE @hasta_utc DATETIME2 = CASE WHEN @fecha_hasta IS NOT NULL THEN DATEADD(HOUR, 5, DATEADD(DAY, 1, CAST(@fecha_hasta AS DATETIME2))) END;
 
-    SELECT TOP 200
+    DECLARE @total_registros INT = 0;
+    DECLARE @total_confirmado DECIMAL(14,2) = 0;
+
+    SELECT
+        @total_registros = COUNT(1),
+        @total_confirmado = ISNULL(SUM(CASE WHEN pe.codigo = 'CONFIRMADO' THEN p.total ELSE CAST(0 AS DECIMAL(12,2)) END), 0)
+    FROM ventas.PEDIDO p
+    INNER JOIN ventas.PEDIDO_ESTADO pe ON p.pedido_estado_id = pe.pedido_estado_id
+    INNER JOIN ventas.VENDEDOR v ON p.vendedor_id = v.vendedor_id
+    INNER JOIN seguridad.USUARIO u ON v.usuario_id = u.usuario_id
+    INNER JOIN facturacion.COMPROBANTE c ON c.pedido_id = p.pedido_id
+    INNER JOIN facturacion.SERIE_COMPROBANTE sc ON c.serie_comprobante_id = sc.serie_comprobante_id
+    INNER JOIN facturacion.COMPROBANTE_ESTADO ce ON c.comprobante_estado_id = ce.comprobante_estado_id
+    WHERE (@tienda_id IS NULL OR p.tienda_id = @tienda_id)
+      AND (@tipo_comprobante IS NULL OR sc.tipo = @tipo_comprobante)
+      AND (@comprobante_estado_codigo IS NULL OR ce.codigo = @comprobante_estado_codigo)
+      AND (@desde_utc IS NULL OR p.registrado_en >= @desde_utc)
+      AND (@hasta_utc IS NULL OR p.registrado_en < @hasta_utc)
+      AND (
+          @busqueda IS NULL
+          OR ('PED-' + RIGHT('000000' + CAST(p.pedido_id AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR (sc.serie + '-' + RIGHT('000000' + CAST(c.correlativo AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR c.receptor_numero_doc LIKE @patron_codigo
+          OR c.receptor_nombre LIKE @patron_texto
+          OR u.nombre LIKE @patron_texto
+          OR v.codigo_vendedor LIKE @patron_codigo
+      );
+
+    DECLARE @total_paginas INT = CASE WHEN @total_registros = 0 THEN 1 ELSE ((@total_registros - 1) / @tamano_pagina) + 1 END;
+    IF @pagina > @total_paginas SET @pagina = @total_paginas;
+
+    DECLARE @offset INT = (@pagina - 1) * @tamano_pagina;
+
+    SELECT
         p.pedido_id,
         p.registrado_en,
         p.moneda,
@@ -666,6 +705,13 @@ BEGIN
           OR u.nombre LIKE @patron_texto
           OR v.codigo_vendedor LIKE @patron_codigo
       )
-    ORDER BY p.pedido_id DESC;
+    ORDER BY p.pedido_id DESC
+    OFFSET @offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+
+    SELECT
+        @total_registros AS total_registros,
+        @pagina AS pagina_actual,
+        @tamano_pagina AS tamano_pagina,
+        @total_confirmado AS total_confirmado;
 END
 GO

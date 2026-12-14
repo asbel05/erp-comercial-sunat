@@ -5,7 +5,9 @@ CREATE OR ALTER PROCEDURE seguridad.sp_ListarUsuarios
     @busqueda NVARCHAR(120) = NULL,
     @rol_id TINYINT = NULL,
     @tienda_id INT = NULL,
-    @solo_activos BIT = NULL
+    @solo_activos BIT = NULL,
+    @pagina INT = NULL,
+    @tamano_pagina INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -13,6 +15,69 @@ BEGIN
     SET @busqueda = NULLIF(TRIM(@busqueda), N'');
 
     DECLARE @patron NVARCHAR(122) = CASE WHEN @busqueda IS NOT NULL THEN N'%' + @busqueda + N'%' END;
+
+    IF @pagina IS NULL OR @tamano_pagina IS NULL
+    BEGIN
+        SELECT
+            u.usuario_id,
+            u.nombre_usuario,
+            u.nombre,
+            u.activo,
+            r.rol_id,
+            r.codigo AS rol_codigo,
+            r.nombre AS rol_nombre,
+            v.vendedor_id,
+            v.codigo_vendedor,
+            v.zona_ventas,
+            v.tienda_id,
+            t.codigo AS tienda_codigo,
+            t.nombre AS tienda_nombre,
+            t.activo AS tienda_activo
+        FROM seguridad.USUARIO u
+        INNER JOIN seguridad.ROL r ON u.rol_id = r.rol_id
+        LEFT JOIN ventas.VENDEDOR v ON u.usuario_id = v.usuario_id
+        LEFT JOIN ventas.TIENDA t ON v.tienda_id = t.tienda_id
+        WHERE (@rol_id IS NULL OR u.rol_id = @rol_id)
+          AND (@tienda_id IS NULL OR v.tienda_id = @tienda_id)
+          AND (@solo_activos IS NULL OR u.activo = @solo_activos)
+          AND (
+              @busqueda IS NULL
+              OR u.nombre_usuario LIKE @patron
+              OR u.nombre LIKE @patron
+              OR v.codigo_vendedor LIKE @patron
+              OR t.codigo LIKE @patron
+              OR t.nombre LIKE @patron
+          )
+        ORDER BY u.usuario_id DESC;
+        RETURN;
+    END
+
+    IF @pagina < 1 SET @pagina = 1;
+    IF @tamano_pagina < 1 SET @tamano_pagina = 25;
+    IF @tamano_pagina > 100 SET @tamano_pagina = 100;
+
+    DECLARE @total_registros INT = 0;
+
+    SELECT @total_registros = COUNT(1)
+    FROM seguridad.USUARIO u
+    LEFT JOIN ventas.VENDEDOR v ON u.usuario_id = v.usuario_id
+    LEFT JOIN ventas.TIENDA t ON v.tienda_id = t.tienda_id
+    WHERE (@rol_id IS NULL OR u.rol_id = @rol_id)
+      AND (@tienda_id IS NULL OR v.tienda_id = @tienda_id)
+      AND (@solo_activos IS NULL OR u.activo = @solo_activos)
+      AND (
+          @busqueda IS NULL
+          OR u.nombre_usuario LIKE @patron
+          OR u.nombre LIKE @patron
+          OR v.codigo_vendedor LIKE @patron
+          OR t.codigo LIKE @patron
+          OR t.nombre LIKE @patron
+      );
+
+    DECLARE @total_paginas INT = CASE WHEN @total_registros = 0 THEN 1 ELSE ((@total_registros - 1) / @tamano_pagina) + 1 END;
+    IF @pagina > @total_paginas SET @pagina = @total_paginas;
+
+    DECLARE @offset INT = (@pagina - 1) * @tamano_pagina;
 
     SELECT
         u.usuario_id,
@@ -44,7 +109,13 @@ BEGIN
           OR t.codigo LIKE @patron
           OR t.nombre LIKE @patron
       )
-    ORDER BY u.usuario_id DESC;
+    ORDER BY u.usuario_id DESC
+    OFFSET @offset ROWS FETCH NEXT @tamano_pagina ROWS ONLY;
+
+    SELECT
+        @total_registros AS total_registros,
+        @pagina AS pagina_actual,
+        @tamano_pagina AS tamano_pagina;
 END
 GO
 

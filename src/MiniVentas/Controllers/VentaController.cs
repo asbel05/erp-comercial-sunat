@@ -6,6 +6,7 @@ using MiniVentas.Dtos.Ventas;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using MiniVentas.Security;
+using MiniVentas.ViewModels.Shared;
 using MiniVentas.ViewModels.Ventas;
 
 namespace MiniVentas.Controllers
@@ -32,9 +33,13 @@ namespace MiniVentas.Controllers
             string? busqueda,
             int? tiendaId,
             DateOnly? fechaDesde,
-            DateOnly? fechaHasta)
+            DateOnly? fechaHasta,
+            int? pagina,
+            int? tamanoPagina)
         {
             bool esAdmin = User.IsInRole("ADMIN");
+            int paginaActual = PaginacionViewModel.NormalizarPagina(pagina);
+            int tamano = PaginacionViewModel.NormalizarTamano(tamanoPagina);
             int? tiendaFiltro = esAdmin ? tiendaId : SesionUsuario.ObtenerTiendaId(User);
 
             var vm = new VentaIndexViewModel
@@ -43,7 +48,21 @@ namespace MiniVentas.Controllers
                 TiendaId = esAdmin ? tiendaId : null,
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
-                EsAdmin = esAdmin
+                EsAdmin = esAdmin,
+                Paginacion = new PaginacionViewModel
+                {
+                    PaginaActual = paginaActual,
+                    TamanoPagina = tamano,
+                    EtiquetaRegistros = "ventas",
+                    Accion = "Index",
+                    ParametrosRuta = new Dictionary<string, string?>
+                    {
+                        ["busqueda"] = busqueda,
+                        ["tiendaId"] = esAdmin ? tiendaId?.ToString() : null,
+                        ["fechaDesde"] = fechaDesde?.ToString("yyyy-MM-dd"),
+                        ["fechaHasta"] = fechaHasta?.ToString("yyyy-MM-dd")
+                    }
+                }
             };
 
             if (esAdmin)
@@ -53,13 +72,21 @@ namespace MiniVentas.Controllers
 
             if (esAdmin || tiendaFiltro.HasValue)
             {
-                vm.Ventas = await _ventaDao.ListarVentas(
+                var (paginado, totalConfirmado) = await _ventaDao.ListarVentas(
                     busqueda,
                     tiendaFiltro,
                     null,
                     null,
                     fechaDesde,
-                    fechaHasta);
+                    fechaHasta,
+                    paginaActual,
+                    tamano);
+
+                vm.Ventas = paginado.Items;
+                vm.TotalAcumulado = totalConfirmado;
+                vm.Paginacion.PaginaActual = paginado.PaginaActual;
+                vm.Paginacion.TamanoPagina = paginado.TamanoPagina;
+                vm.Paginacion.TotalRegistros = paginado.TotalRegistros;
             }
 
             return View(vm);
