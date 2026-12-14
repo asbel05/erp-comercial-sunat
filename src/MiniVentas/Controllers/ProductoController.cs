@@ -68,6 +68,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "ADMIN")]
         public async Task<IActionResult> HistorialPreciosJson(int id)
         {
             var producto = await _productoDao.ObtenerPorId(id);
@@ -152,6 +153,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "ADMIN")]
         public async Task<IActionResult> Crear()
         {
             var modelo = new ProductoFormViewModel
@@ -167,6 +169,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "ADMIN")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(ProductoFormViewModel modelo)
         {
@@ -193,6 +196,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "ADMIN")]
         public async Task<IActionResult> Editar(int id)
         {
             var producto = await _productoDao.ObtenerPorId(id);
@@ -219,6 +223,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "ADMIN")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Editar(int id, ProductoFormViewModel modelo)
         {
@@ -251,6 +256,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "ADMIN")]
         public async Task<IActionResult> EditarPrecio(int id)
         {
             var producto = await _productoDao.ObtenerPorId(id);
@@ -275,6 +281,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "ADMIN")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditarPrecio(int id, ProductoPrecioViewModel modelo)
         {
@@ -316,6 +323,7 @@ namespace MiniVentas.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "ADMIN")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CambiarEstado(
             int id,

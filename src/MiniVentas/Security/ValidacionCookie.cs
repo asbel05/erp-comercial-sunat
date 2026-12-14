@@ -32,6 +32,18 @@ namespace MiniVentas.Security
                 return;
             }
 
+            var huellaCookie = principal?.FindFirstValue(SesionUsuario.ClaimHuellaClave);
+            var huellaActual = SesionUsuario.CalcularHuellaClave(usuario.PasswordHash);
+
+            if (string.IsNullOrEmpty(huellaCookie)
+                || string.IsNullOrEmpty(huellaActual)
+                || !string.Equals(huellaCookie, huellaActual, StringComparison.Ordinal))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(context.Scheme.Name);
+                return;
+            }
+
             if (principal?.FindFirstValue(ClaimTypes.Name) == usuario.NombreUsuario &&
                 principal?.FindFirstValue(SesionUsuario.ClaimNombreCompleto) == usuario.Nombre &&
                 principal?.FindFirstValue(ClaimTypes.Role) == usuario.RolCodigo &&

@@ -8,9 +8,9 @@
     <div>
         <h3 class="mv-page-title">Catálogo de Productos</h3>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        @if (esAdmin)
-        {
+    @if (esAdmin)
+    {
+        <div class="d-flex flex-wrap gap-2">
             <button type="button"
                     class="btn btn-secondary d-flex align-items-center gap-2"
                     data-bs-toggle="modal"
@@ -18,12 +18,12 @@
                 <i class="bi bi-folder2"></i>
                 <span>Categorías</span>
             </button>
-        }
-        <a asp-action="Crear" class="btn btn-primary d-flex align-items-center gap-2">
-            <i class="bi bi-plus-lg"></i>
-            <span>Nuevo Producto</span>
-        </a>
-    </div>
+            <a asp-action="Crear" class="btn btn-primary d-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg"></i>
+                <span>Nuevo Producto</span>
+            </a>
+        </div>
+    }
 </div>
 
 <div class="card mb-4">
@@ -83,17 +83,23 @@
                 <th class="ps-4">SKU / Cód. Barras</th>
                 <th>Producto</th>
                 <th class="text-center">Unidad</th>
-                <th class="text-end">Costo / Margen</th>
+                @if (esAdmin)
+                {
+                    <th class="text-end">Costo / Margen</th>
+                }
                 <th class="text-end">Precio Venta</th>
                 <th class="text-center">Estado</th>
-                <th class="text-end pe-4">Acciones</th>
+                @if (esAdmin)
+                {
+                    <th class="text-end pe-4">Acciones</th>
+                }
             </tr>
         </thead>
         <tbody>
             @if (Model.Productos.Count == 0)
             {
                 <tr>
-                    <td colspan="7" class="text-center py-5 text-muted">
+                    <td colspan="@(esAdmin ? 7 : 5)" class="text-center py-5 text-muted">
                         <i class="bi bi-box-seam fs-2 d-block mb-2"></i>
                         No se encontraron productos con los filtros seleccionados.
                     </td>
@@ -142,20 +148,23 @@
                                 <span class="badge bg-secondary">@item.UnidadMedida</span>
                             }
                         </td>
-                        <td class="text-end text-nowrap">
-                            @if (item.PrecioCosto.HasValue)
-                            {
-                                <div class="mv-tabular">S/ @item.PrecioCosto.Value.ToString("N2")</div>
-                                @if (item.MargenPorcentaje.HasValue)
+                        @if (esAdmin)
+                        {
+                            <td class="text-end text-nowrap">
+                                @if (item.PrecioCosto.HasValue)
                                 {
-                                    <small class="text-muted mv-tabular">Margen @item.MargenPorcentaje.Value.ToString("N1")%</small>
+                                    <div class="mv-tabular">S/ @item.PrecioCosto.Value.ToString("N2")</div>
+                                    @if (item.MargenPorcentaje.HasValue)
+                                    {
+                                        <small class="text-muted mv-tabular">Margen @item.MargenPorcentaje.Value.ToString("N1")%</small>
+                                    }
                                 }
-                            }
-                            else
-                            {
-                                <span class="text-muted">—</span>
-                            }
-                        </td>
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                        }
                         <td class="text-end text-nowrap">
                             <div class="fw-semibold mv-tabular">S/ @item.PrecioVenta.ToString("N2")</div>
                             <small class="text-muted mv-tabular">Sin IGV: S/ @item.ValorVentaSinIgv.ToString("N2")</small>
@@ -170,53 +179,56 @@
                                 <span class="badge bg-secondary badge-estado">Inactivo</span>
                             }
                         </td>
-                        <td class="text-end pe-4 text-nowrap">
-                            <div class="d-inline-flex gap-1">
-                                <button type="button"
-                                        class="btn btn-sm btn-secondary btn-ver-historial"
-                                        title="Historial de precios"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalHistorialPrecios"
-                                        data-url="@Url.Action("HistorialPreciosJson", "Producto", new { id = item.ProductoId })">
-                                    <i class="bi bi-clock-history"></i>
-                                </button>
-                                <a asp-action="EditarPrecio" asp-route-id="@item.ProductoId"
-                                   class="btn btn-sm btn-secondary" title="Actualizar precio">
-                                    <i class="bi bi-tag"></i>
-                                </a>
-                                <a asp-action="Editar" asp-route-id="@item.ProductoId"
-                                   class="btn btn-sm btn-primary" title="Editar ficha">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
+                        @if (esAdmin)
+                        {
+                            <td class="text-end pe-4 text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button"
+                                            class="btn btn-sm btn-secondary btn-ver-historial"
+                                            title="Historial de precios"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalHistorialPrecios"
+                                            data-url="@Url.Action("HistorialPreciosJson", "Producto", new { id = item.ProductoId })">
+                                        <i class="bi bi-clock-history"></i>
+                                    </button>
+                                    <a asp-action="EditarPrecio" asp-route-id="@item.ProductoId"
+                                       class="btn btn-sm btn-secondary" title="Actualizar precio">
+                                        <i class="bi bi-tag"></i>
+                                    </a>
+                                    <a asp-action="Editar" asp-route-id="@item.ProductoId"
+                                       class="btn btn-sm btn-primary" title="Editar ficha">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
 
-                                @if (item.Activo)
-                                {
-                                    <button type="button"
-                                            class="btn btn-sm btn-danger"
-                                            title="Desactivar"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalCambiarEstado"
-                                            data-id="@item.ProductoId"
-                                            data-nombre="@item.Nombre"
-                                            data-activo="false">
-                                        <i class="bi bi-slash-circle"></i>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <button type="button"
-                                            class="btn btn-sm btn-success"
-                                            title="Activar"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalCambiarEstado"
-                                            data-id="@item.ProductoId"
-                                            data-nombre="@item.Nombre"
-                                            data-activo="true">
-                                        <i class="bi bi-check-circle"></i>
-                                    </button>
-                                }
-                            </div>
-                        </td>
+                                    @if (item.Activo)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-danger"
+                                                title="Desactivar"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalCambiarEstado"
+                                                data-id="@item.ProductoId"
+                                                data-nombre="@item.Nombre"
+                                                data-activo="false">
+                                            <i class="bi bi-slash-circle"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-success"
+                                                title="Activar"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalCambiarEstado"
+                                                data-id="@item.ProductoId"
+                                                data-nombre="@item.Nombre"
+                                                data-activo="true">
+                                            <i class="bi bi-check-circle"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        }
                     </tr>
                 }
             }
@@ -226,7 +238,9 @@
 
 @await Html.PartialAsync("_Paginacion", Model.Paginacion)
 
-<div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="modalHistorialPreciosLabel" aria-hidden="true">
+@if (esAdmin)
+{
+    <div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="modalHistorialPreciosLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header border-bottom">
@@ -267,8 +281,6 @@
     </div>
 </div>
 
-@if (esAdmin)
-{
     <div class="modal fade" id="modalCategorias" tabindex="-1" aria-labelledby="modalCategoriasLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
@@ -343,10 +355,9 @@
             </div>
         </div>
     </div>
-}
 
-<div class="modal fade"
-     id="modalCambiarEstado"
+    <div class="modal fade"
+         id="modalCambiarEstado"
      tabindex="-1"
      aria-labelledby="modalCambiarEstadoLabel"
      aria-hidden="true"
@@ -377,8 +388,12 @@
         </div>
     </div>
 </div>
+}
 
 @section Scripts {
-    <script src="~/js/confirmar-estado.js" asp-append-version="true"></script>
-    <script src="~/js/producto/index.js" asp-append-version="true"></script>
+    @if (esAdmin)
+    {
+        <script src="~/js/confirmar-estado.js" asp-append-version="true"></script>
+        <script src="~/js/producto/index.js" asp-append-version="true"></script>
+    }
 }

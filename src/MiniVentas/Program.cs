@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Security;
 using System.Globalization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +26,38 @@ CultureInfo.DefaultThreadCurrentUICulture = culturaPeru;
 
 builder.Services.AddControllersWithViews();
 
+builder.Services.AddAntiforgery(opciones =>
+{
+    opciones.Cookie.Name = "MiniVentas.Csrf";
+    opciones.Cookie.HttpOnly = true;
+    opciones.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    opciones.Cookie.SameSite = SameSiteMode.Strict;
+});
+
+builder.Services.AddRateLimiter(opciones =>
+{
+    opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opciones.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync(
+            "Demasiados intentos de inicio de sesión. Espera un minuto antes de volver a intentarlo.",
+            cancellationToken);
+    };
+
+    opciones.AddPolicy("LoginRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 8,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
 builder.Services.AddSingleton<ConexionBD>();
 builder.Services.AddScoped<UsuarioDao>();
 builder.Services.AddScoped<ProductoDao>();
@@ -40,6 +74,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         opciones.LoginPath = "/Acceso/IniciarSesion";
         opciones.AccessDeniedPath = "/Acceso/Denegado";
         opciones.ExpireTimeSpan = TimeSpan.FromHours(8);
+        opciones.SlidingExpiration = true;
+        opciones.Cookie.Name = "MiniVentas.Auth";
+        opciones.Cookie.HttpOnly = true;
+        opciones.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        opciones.Cookie.SameSite = SameSiteMode.Lax;
         opciones.EventsType = typeof(ValidacionCookie);
     });
 
@@ -70,6 +109,7 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

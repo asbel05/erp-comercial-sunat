@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using MiniVentas.Models;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace MiniVentas.Security
 {
@@ -13,6 +15,16 @@ namespace MiniVentas.Security
         public const string ClaimTiendaNombre = "TiendaNombre";
         public const string ClaimTiendaDireccion = "TiendaDireccion";
         public const string ClaimTiendaActiva = "TiendaActiva";
+        public const string ClaimHuellaClave = "HuellaClave";
+
+        public static string CalcularHuellaClave(string? passwordHash)
+        {
+            if (string.IsNullOrEmpty(passwordHash))
+                return string.Empty;
+
+            var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(passwordHash));
+            return Convert.ToHexString(hashBytes.AsSpan(0, 16));
+        }
 
         public static ClaimsPrincipal CrearPrincipal(Usuario usuario)
         {
@@ -21,7 +33,8 @@ namespace MiniVentas.Security
                 new(ClaimTypes.NameIdentifier, usuario.UsuarioId.ToString()),
                 new(ClaimTypes.Name, usuario.NombreUsuario),
                 new(ClaimNombreCompleto, usuario.Nombre),
-                new(ClaimTypes.Role, usuario.RolCodigo)
+                new(ClaimTypes.Role, usuario.RolCodigo),
+                new(ClaimHuellaClave, CalcularHuellaClave(usuario.PasswordHash))
             };
 
             if (usuario.VendedorId.HasValue)

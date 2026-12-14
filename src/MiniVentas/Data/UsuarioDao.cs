@@ -173,6 +173,7 @@ namespace MiniVentas.Data
             {
                 UsuarioId = (int)dr["usuario_id"],
                 NombreUsuario = (string)dr["nombre_usuario"],
+                PasswordHash = (string)dr["password_hash"],
                 Nombre = (string)dr["nombre"],
                 Activo = (bool)dr["activo"],
                 RolId = (byte)dr["rol_id"],

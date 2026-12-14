@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MiniVentas.Data;
 using MiniVentas.Models;
 using MiniVentas.Security;
@@ -34,6 +35,7 @@ namespace MiniVentas.Controllers
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("LoginRateLimit")]
         public async Task<IActionResult> IniciarSesion(LoginViewModel modelo)
         {
             if (!ModelState.IsValid)

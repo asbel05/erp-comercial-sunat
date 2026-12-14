@@ -128,6 +128,7 @@ BEGIN
     SELECT
         u.usuario_id,
         u.nombre_usuario,
+        u.password_hash,
         u.nombre,
         u.activo,
         r.rol_id,
