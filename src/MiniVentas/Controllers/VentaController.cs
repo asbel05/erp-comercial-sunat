@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using MiniVentas.Data;
 using MiniVentas.Dtos.Comun;
 using MiniVentas.Dtos.Ventas;
+using MiniVentas.Integrations.Sunat;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
 using MiniVentas.Security;
@@ -17,15 +19,18 @@ namespace MiniVentas.Controllers
         private readonly VentaDao _ventaDao;
         private readonly ClienteDao _clienteDao;
         private readonly TiendaDao _tiendaDao;
+        private readonly SunatOptions _sunatOptions;
 
         public VentaController(
             VentaDao ventaDao,
             ClienteDao clienteDao,
-            TiendaDao tiendaDao)
+            TiendaDao tiendaDao,
+            IOptions<SunatOptions> sunatOptions)
         {
             _ventaDao = ventaDao;
             _clienteDao = clienteDao;
             _tiendaDao = tiendaDao;
+            _sunatOptions = sunatOptions.Value;
         }
 
         [HttpGet]
@@ -274,7 +279,7 @@ namespace MiniVentas.Controllers
             if (!TieneAccesoATienda(venta.TiendaId))
                 return Forbid();
 
-            return View("Pedido", new TicketViewModel { Venta = venta });
+            return View("Pedido", CrearTicketViewModel(venta));
         }
 
         [HttpGet]
@@ -287,8 +292,15 @@ namespace MiniVentas.Controllers
             if (!TieneAccesoATienda(venta.TiendaId))
                 return Forbid();
 
-            return View("Comprobante", new TicketViewModel { Venta = venta });
+            return View("Comprobante", CrearTicketViewModel(venta));
         }
+
+        private TicketViewModel CrearTicketViewModel(VentaRegistradaDto venta) => new()
+        {
+            Venta = venta,
+            EmisorRuc = _sunatOptions.RucEmisor,
+            EmisorRazonSocial = _sunatOptions.RazonSocialEmisor
+        };
 
         [HttpGet]
         public Task<IActionResult> Ticket(int id) => Comprobante(id);

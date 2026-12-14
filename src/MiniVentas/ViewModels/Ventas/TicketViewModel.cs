@@ -7,6 +7,8 @@ namespace MiniVentas.ViewModels.Ventas
     public class TicketViewModel
     {
         public VentaRegistradaDto Venta { get; set; } = new();
+        public string EmisorRuc { get; set; } = string.Empty;
+        public string EmisorRazonSocial { get; set; } = string.Empty;
 
         public string NumeroPedido => $"PED-{Venta.PedidoId:D6}";
 

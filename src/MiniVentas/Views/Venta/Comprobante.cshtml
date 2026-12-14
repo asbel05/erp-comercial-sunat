@@ -20,7 +20,7 @@
     <article class="comprobante-sheet">
         <header class="comprobante-header">
             <div>
-                <h4 class="fw-bold mb-1">MINIVENTAS S.A.C.</h4>
+                <h4 class="fw-bold mb-1">@Model.EmisorRazonSocial</h4>
                 <div class="fw-semibold">@v.TiendaNombre (@v.TiendaCodigo)</div>
                 <div class="comprobante-muted">@v.TiendaDireccion</div>
                 @if (!string.IsNullOrWhiteSpace(v.TiendaTelefono))
@@ -29,7 +29,7 @@
                 }
             </div>
             <div class="comprobante-box">
-                <div class="comprobante-muted fw-semibold">COMPROBANTE ELECTRÓNICO</div>
+                <div class="comprobante-muted fw-semibold mv-tabular">R.U.C. @Model.EmisorRuc</div>
                 <div class="comprobante-box-tipo">@Model.TipoComprobanteTitulo</div>
                 <div class="fs-5 fw-bold mv-tabular">@v.NumeroComprobante</div>
             </div>
@@ -154,6 +154,12 @@
         </section>
 
         <footer class="text-center border-top pt-3">
+            @if (v.ComprobanteEstadoCodigo == "EMITIDO" && !string.IsNullOrWhiteSpace(v.SunatCodigoCdr))
+            {
+                <div class="small fw-medium mb-1 mv-tabular">
+                    Validado por SUNAT · CDR @v.SunatCodigoCdr
+                </div>
+            }
             <div class="comprobante-muted">
                 Representación impresa del Comprobante de Pago Electrónico · Gracias por su compra
             </div>

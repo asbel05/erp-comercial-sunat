@@ -15,6 +15,9 @@
         receptorDoc: document.getElementById('compDetalleReceptorDoc'),
         tienda: document.getElementById('compDetalleTienda'),
         origen: document.getElementById('compDetalleOrigen'),
+        sunatBloque: document.getElementById('compDetalleSunatBloque'),
+        cdrCodigo: document.getElementById('compDetalleCdrCodigo'),
+        cdrMensaje: document.getElementById('compDetalleCdrMensaje'),
         itemsBody: document.getElementById('compDetalleItemsBody'),
         pagosLista: document.getElementById('compDetallePagosLista'),
         subtotal: document.getElementById('compDetalleSubtotal'),
@@ -85,6 +88,15 @@
 
         el.tienda.textContent = `${venta.tiendaCodigo} · ${venta.tiendaNombre}`;
         el.origen.textContent = `Vendedor: ${venta.vendedorNombre} (${venta.codigoVendedor})`;
+
+        if (venta.sunatCodigoCdr || venta.sunatMensaje) {
+            el.cdrCodigo.className = claseEstadoComprobante(venta.comprobanteEstadoCodigo) + ' mv-tabular';
+            el.cdrCodigo.textContent = venta.sunatCodigoCdr ? `CDR ${venta.sunatCodigoCdr}` : 'SUNAT';
+            el.cdrMensaje.textContent = venta.sunatMensaje || 'Sin detalle adicional.';
+            el.sunatBloque.classList.remove('d-none');
+        } else {
+            el.sunatBloque.classList.add('d-none');
+        }
 
         el.itemsBody.innerHTML = '';
         (venta.detalles || []).forEach(d => {
@@ -177,4 +189,41 @@
             el.error.classList.remove('d-none');
         }
     });
+
+    const modalEnviarEl = document.getElementById('modalEnviarSunat');
+    const formEnviar = document.getElementById('formEnviarSunat');
+    const btnConfirmarEnvio = document.getElementById('btnConfirmarEnvioSunat');
+
+    if (modalEnviarEl && formEnviar && btnConfirmarEnvio) {
+        const inputPedidoId = document.getElementById('sunatEnviarPedidoId');
+        const txtNumero = document.getElementById('sunatEnviarNumero');
+        const txtReceptor = document.getElementById('sunatEnviarReceptor');
+        const txtTotal = document.getElementById('sunatEnviarTotal');
+        const htmlBotonOriginal = btnConfirmarEnvio.innerHTML;
+
+        modalEnviarEl.addEventListener('show.bs.modal', function (event) {
+            const boton = event.relatedTarget;
+            if (!boton) return;
+
+            inputPedidoId.value = boton.getAttribute('data-pedido-id') || '';
+            const tipo = boton.getAttribute('data-tipo') || '';
+            const numero = boton.getAttribute('data-numero') || '';
+            txtNumero.textContent = tipo ? `${tipo} ${numero}` : numero;
+            txtReceptor.textContent = boton.getAttribute('data-receptor') || '';
+            txtTotal.textContent = 'S/ ' + (boton.getAttribute('data-total') || '0.00');
+
+            btnConfirmarEnvio.disabled = false;
+            btnConfirmarEnvio.innerHTML = htmlBotonOriginal;
+        });
+
+        formEnviar.addEventListener('submit', function () {
+            btnConfirmarEnvio.disabled = true;
+            btnConfirmarEnvio.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Enviando a SUNAT...';
+        });
+
+        modalEnviarEl.addEventListener('hidden.bs.modal', function () {
+            btnConfirmarEnvio.disabled = false;
+            btnConfirmarEnvio.innerHTML = htmlBotonOriginal;
+        });
+    }
 })();
