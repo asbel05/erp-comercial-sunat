@@ -71,6 +71,15 @@ builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>
 builder.Services.AddScoped<ValidacionCookie>();
 builder.Services.Configure<SunatOptions>(builder.Configuration.GetSection(SunatOptions.SectionName));
 builder.Services.AddSingleton<UblInvoiceXmlBuilder>();
+builder.Services.AddSingleton<SunatXmlSigner>();
+builder.Services.AddHttpClient<ISunatClient, SunatBetaSoapClient>()
+    .AddStandardResilienceHandler(opciones =>
+    {
+        opciones.Retry.MaxRetryAttempts = 2;
+        opciones.AttemptTimeout.Timeout = TimeSpan.FromSeconds(15);
+        opciones.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+        opciones.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(45);
+    });
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(opciones =>
