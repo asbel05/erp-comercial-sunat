@@ -23,7 +23,7 @@ namespace MiniVentas.Dtos.Ventas
         public string TipoComprobante { get; set; } = string.Empty;
         public string Serie { get; set; } = string.Empty;
         public int Correlativo { get; set; }
-        public string NumeroComprobante => $"{Serie}-{Correlativo:D6}";
+        public string NumeroComprobante => $"{Serie}-{Correlativo:D8}";
         public string ComprobanteEstadoCodigo { get; set; } = string.Empty;
         public string ComprobanteEstadoNombre { get; set; } = string.Empty;
         public DateTime? EmitidoEnUtc { get; set; }

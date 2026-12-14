@@ -636,7 +636,8 @@ BEGIN
       AND (
           @busqueda IS NULL
           OR ('PED-' + RIGHT('000000' + CAST(p.pedido_id AS VARCHAR(10)), 6)) LIKE @patron_codigo
-          OR (sc.serie + '-' + RIGHT('000000' + CAST(c.correlativo AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR (sc.serie + '-' + RIGHT('00000000' + CAST(c.correlativo AS VARCHAR(10)), 8)) LIKE @patron_codigo
+          OR (sc.serie + '-' + CAST(c.correlativo AS VARCHAR(10))) LIKE @patron_codigo
           OR c.receptor_numero_doc LIKE @patron_codigo
           OR c.receptor_nombre LIKE @patron_texto
           OR u.nombre LIKE @patron_texto
@@ -699,7 +700,8 @@ BEGIN
       AND (
           @busqueda IS NULL
           OR ('PED-' + RIGHT('000000' + CAST(p.pedido_id AS VARCHAR(10)), 6)) LIKE @patron_codigo
-          OR (sc.serie + '-' + RIGHT('000000' + CAST(c.correlativo AS VARCHAR(10)), 6)) LIKE @patron_codigo
+          OR (sc.serie + '-' + RIGHT('00000000' + CAST(c.correlativo AS VARCHAR(10)), 8)) LIKE @patron_codigo
+          OR (sc.serie + '-' + CAST(c.correlativo AS VARCHAR(10))) LIKE @patron_codigo
           OR c.receptor_numero_doc LIKE @patron_codigo
           OR c.receptor_nombre LIKE @patron_texto
           OR u.nombre LIKE @patron_texto
