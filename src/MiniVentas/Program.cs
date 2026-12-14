@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
 using MiniVentas.Data;
+using MiniVentas.Integrations.Sunat;
 using MiniVentas.Models;
 using MiniVentas.Security;
 using System.Globalization;
@@ -68,6 +69,8 @@ builder.Services.AddScoped<ComprobanteDao>();
 builder.Services.AddScoped<InventarioDao>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 builder.Services.AddScoped<ValidacionCookie>();
+builder.Services.Configure<SunatOptions>(builder.Configuration.GetSection(SunatOptions.SectionName));
+builder.Services.AddSingleton<UblInvoiceXmlBuilder>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(opciones =>
