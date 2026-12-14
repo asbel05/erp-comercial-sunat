@@ -67,9 +67,25 @@ BEGIN
 
     SET @termino = NULLIF(TRIM(@termino), N'');
 
-    DECLARE @patron_codigo VARCHAR(122) = CASE WHEN @termino IS NOT NULL THEN '%' + CAST(@termino AS VARCHAR(120)) + '%' END;
-    DECLARE @patron_texto NVARCHAR(122) = CASE WHEN @termino IS NOT NULL THEN N'%' + @termino + N'%' END;
-    DECLARE @termino_upper VARCHAR(120) = CASE WHEN @termino IS NOT NULL THEN UPPER(CAST(@termino AS VARCHAR(120))) END;
+    IF @termino IS NULL OR LEN(@termino) < 3
+    BEGIN
+        SELECT TOP 0
+            p.producto_id,
+            p.sku,
+            p.codigo_barras,
+            p.nombre,
+            p.marca,
+            p.unidad_medida,
+            p.precio_venta,
+            p.controla_stock,
+            CAST(NULL AS DECIMAL(12,3)) AS stock_disponible
+        FROM inventario.PRODUCTO p;
+        RETURN;
+    END
+
+    DECLARE @patron_codigo VARCHAR(122) = '%' + CAST(@termino AS VARCHAR(120)) + '%';
+    DECLARE @patron_texto NVARCHAR(122) = N'%' + @termino + N'%';
+    DECLARE @termino_upper VARCHAR(120) = UPPER(CAST(@termino AS VARCHAR(120)));
 
     SELECT TOP 30
         p.producto_id,
@@ -90,15 +106,14 @@ BEGIN
        AND s.tienda_id = @tienda_id
     WHERE p.activo = 1
       AND (
-          @termino IS NULL
-          OR p.sku LIKE @patron_codigo
+          p.sku LIKE @patron_codigo
           OR p.codigo_barras LIKE @patron_codigo
           OR p.nombre LIKE @patron_texto
           OR p.marca LIKE @patron_texto
       )
     ORDER BY
         CASE
-            WHEN @termino_upper IS NOT NULL AND (p.codigo_barras = @termino_upper OR p.sku = @termino_upper) THEN 0
+            WHEN p.codigo_barras = @termino_upper OR p.sku = @termino_upper THEN 0
             WHEN p.controla_stock = 0 OR ISNULL(s.stock_actual, 0) > 0 THEN 1
             ELSE 2
         END ASC,

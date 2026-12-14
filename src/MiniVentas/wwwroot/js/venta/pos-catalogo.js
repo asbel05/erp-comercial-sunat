@@ -17,11 +17,24 @@
         pedidoBody: document.getElementById('posPedidoBody')
     };
 
+    const MIN_CARACTERES_BUSQUEDA = 3;
+
     let sugerencias = [];
     let indiceSugerencia = -1;
     let dropdownAbierto = false;
     let timerProductos = null;
     let solicitudActualId = 0;
+
+    function mostrarAvisoMinimoCaracteres() {
+        sugerencias = [];
+        indiceSugerencia = -1;
+        el.autocompleteLista.innerHTML = '';
+        const aviso = document.createElement('div');
+        aviso.className = 'text-center text-muted small py-3';
+        aviso.textContent = `Escribe al menos ${MIN_CARACTERES_BUSQUEDA} caracteres para buscar productos.`;
+        el.autocompleteLista.appendChild(aviso);
+        abrirAutocomplete();
+    }
 
     function mostrarAlertaCatalogo(mensaje) {
         if (!el.alertaCatalogo) return;
@@ -216,6 +229,12 @@
             return;
         }
 
+        if (q.length < MIN_CARACTERES_BUSQUEDA) {
+            solicitudActualId++;
+            mostrarAvisoMinimoCaracteres();
+            return;
+        }
+
         const solicitudId = ++solicitudActualId;
         try {
             const url = new URL(contexto.urls.buscarProductos, window.location.origin);
@@ -226,7 +245,7 @@
 
             const data = await resp.json();
             if (solicitudId !== solicitudActualId) return;
-            if (el.inputBuscarProducto.value.trim().length === 0) return;
+            if (el.inputBuscarProducto.value.trim().length < MIN_CARACTERES_BUSQUEDA) return;
 
             sugerencias = Array.isArray(data) ? data : [];
 
@@ -454,8 +473,11 @@
     }
 
     el.inputBuscarProducto.addEventListener('focus', () => {
-        if (el.inputBuscarProducto.value.trim().length > 0 && sugerencias.length > 0) {
+        const q = el.inputBuscarProducto.value.trim();
+        if (q.length >= MIN_CARACTERES_BUSQUEDA && sugerencias.length > 0) {
             abrirAutocomplete();
+        } else if (q.length > 0 && q.length < MIN_CARACTERES_BUSQUEDA) {
+            mostrarAvisoMinimoCaracteres();
         }
     });
 
@@ -463,12 +485,19 @@
         clearTimeout(timerProductos);
         mostrarAlertaCatalogo(null);
         const valor = el.inputBuscarProducto.value;
-        el.btnLimpiarBusqueda.classList.toggle('d-none', valor.trim().length === 0);
+        const q = valor.trim();
+        el.btnLimpiarBusqueda.classList.toggle('d-none', q.length === 0);
 
-        if (valor.trim().length === 0) {
+        if (q.length === 0) {
             solicitudActualId++;
             sugerencias = [];
             cerrarAutocomplete();
+            return;
+        }
+
+        if (q.length < MIN_CARACTERES_BUSQUEDA) {
+            solicitudActualId++;
+            mostrarAvisoMinimoCaracteres();
             return;
         }
 
@@ -476,14 +505,24 @@
     });
 
     el.inputBuscarProducto.addEventListener('keydown', (e) => {
+        const q = el.inputBuscarProducto.value.trim();
+
         if (!dropdownAbierto) {
-            if (e.key === 'ArrowDown' && el.inputBuscarProducto.value.trim().length > 0) {
+            if (e.key === 'ArrowDown' && q.length > 0) {
                 e.preventDefault();
-                buscarSugerencias(el.inputBuscarProducto.value, false);
-            } else if (e.key === 'Enter' && el.inputBuscarProducto.value.trim().length > 0) {
+                if (q.length < MIN_CARACTERES_BUSQUEDA) {
+                    mostrarAvisoMinimoCaracteres();
+                } else {
+                    buscarSugerencias(el.inputBuscarProducto.value, false);
+                }
+            } else if (e.key === 'Enter' && q.length > 0) {
                 e.preventDefault();
                 clearTimeout(timerProductos);
-                buscarSugerencias(el.inputBuscarProducto.value, true);
+                if (q.length < MIN_CARACTERES_BUSQUEDA) {
+                    mostrarAvisoMinimoCaracteres();
+                } else {
+                    buscarSugerencias(el.inputBuscarProducto.value, true);
+                }
             }
             return;
         }
@@ -502,7 +541,9 @@
             }
         } else if (e.key === 'Enter') {
             e.preventDefault();
-            if (indiceSugerencia >= 0 && sugerencias[indiceSugerencia]) {
+            if (q.length < MIN_CARACTERES_BUSQUEDA) {
+                mostrarAvisoMinimoCaracteres();
+            } else if (indiceSugerencia >= 0 && sugerencias[indiceSugerencia]) {
                 agregarAlCarrito(sugerencias[indiceSugerencia]);
             }
         } else if (e.key === 'Escape') {

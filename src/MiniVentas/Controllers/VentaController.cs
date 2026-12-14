@@ -126,11 +126,15 @@ namespace MiniVentas.Controllers
         [HttpGet]
         public async Task<IActionResult> BuscarProductos(string? termino)
         {
+            var filtro = termino?.Trim();
+            if (string.IsNullOrEmpty(filtro) || filtro.Length < 3)
+                return Ok(Array.Empty<ProductoPosDto>());
+
             var tiendaId = SesionUsuario.ObtenerTiendaId(User);
             if (!tiendaId.HasValue)
                 return Ok(Array.Empty<ProductoPosDto>());
 
-            var resultado = await _ventaDao.BuscarProductosPos(tiendaId.Value, termino);
+            var resultado = await _ventaDao.BuscarProductosPos(tiendaId.Value, filtro);
             return Ok(resultado);
         }
 
