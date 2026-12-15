@@ -20,7 +20,12 @@
         cdrMensaje: document.getElementById('compDetalleCdrMensaje'),
         itemsBody: document.getElementById('compDetalleItemsBody'),
         pagosLista: document.getElementById('compDetallePagosLista'),
+        filaGravada: document.getElementById('compDetalleFilaGravada'),
         subtotal: document.getElementById('compDetalleSubtotal'),
+        filaExonerada: document.getElementById('compDetalleFilaExonerada'),
+        exonerada: document.getElementById('compDetalleExonerada'),
+        filaInafecta: document.getElementById('compDetalleFilaInafecta'),
+        inafecta: document.getElementById('compDetalleInafecta'),
         igv: document.getElementById('compDetalleIgv'),
         total: document.getElementById('compDetalleTotal'),
         btnImprimir: document.getElementById('btnImprimirComprobanteDetalle')
@@ -155,7 +160,31 @@
             el.pagosLista.appendChild(fila);
         });
 
-        el.subtotal.textContent = formatearSoles(venta.subtotal);
+        const detalles = venta.detalles || [];
+        let totalExonerada = 0;
+        let totalInafecta = 0;
+        detalles.forEach(d => {
+            const importe = Number(d.importe || 0);
+            if (d.tipoAfectacionIgv === '20') totalExonerada += importe;
+            else if (d.tipoAfectacionIgv === '30') totalInafecta += importe;
+        });
+        totalExonerada = Math.round((totalExonerada + Number.EPSILON) * 100) / 100;
+        totalInafecta = Math.round((totalInafecta + Number.EPSILON) * 100) / 100;
+        const totalGravada = Math.max(0, Math.round((Number(venta.subtotal || 0) - totalExonerada - totalInafecta + Number.EPSILON) * 100) / 100);
+
+        if (el.filaGravada) {
+            el.filaGravada.classList.toggle('d-none', totalGravada <= 0 && (totalExonerada > 0 || totalInafecta > 0));
+        }
+        el.subtotal.textContent = formatearSoles(totalGravada);
+
+        if (el.filaExonerada && el.exonerada) {
+            el.filaExonerada.classList.toggle('d-none', totalExonerada <= 0);
+            el.exonerada.textContent = formatearSoles(totalExonerada);
+        }
+        if (el.filaInafecta && el.inafecta) {
+            el.filaInafecta.classList.toggle('d-none', totalInafecta <= 0);
+            el.inafecta.textContent = formatearSoles(totalInafecta);
+        }
         el.igv.textContent = formatearSoles(venta.igv);
         el.total.textContent = formatearSoles(venta.total);
     }

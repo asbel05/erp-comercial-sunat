@@ -116,7 +116,8 @@ namespace MiniVentas.Tests.Integracion
             decimal precioVenta,
             decimal? stockInicial,
             string unidadMedida = "NIU",
-            bool controlaStock = true)
+            bool controlaStock = true,
+            string tipoAfectacionIgv = "10")
         {
             var sufijo = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
             var producto = new Producto
@@ -126,7 +127,7 @@ namespace MiniVentas.Tests.Integracion
                 CategoriaId = 1,
                 Marca = "TEST BRAND",
                 UnidadMedida = unidadMedida,
-                TipoAfectacionIgv = "10",
+                TipoAfectacionIgv = tipoAfectacionIgv,
                 PrecioCosto = Math.Round(precioVenta * 0.5m, 2),
                 PrecioVenta = precioVenta,
                 ControlaStock = controlaStock,

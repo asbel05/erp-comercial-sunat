@@ -1,5 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
+using MiniVentas.ViewModels.Productos;
 
 namespace MiniVentas.Tests.Unitarios
 {
@@ -37,6 +39,42 @@ namespace MiniVentas.Tests.Unitarios
             Assert.Equal(20.00m, servicio.ValorVentaSinIgv);
             Assert.Equal(3.60m, servicio.MontoIgv);
             Assert.Null(servicio.MargenPorcentaje);
+        }
+
+        [Theory]
+        [InlineData("20", "Exonerado")]
+        [InlineData("30", "Inafecto")]
+        public void ProductoExoneradoOInafecto_DebeTenerIgvCeroYValorIgualAlPrecio(string codigoAfectacion, string etiquetaEsperada)
+        {
+            var producto = new Producto
+            {
+                UnidadMedida = UnidadMedidaSunat.Unidad.Codigo,
+                TipoAfectacionIgv = codigoAfectacion,
+                PrecioCosto = 15.00m,
+                PrecioVenta = 25.00m
+            };
+
+            Assert.Equal(etiquetaEsperada, producto.AfectacionEtiqueta);
+            Assert.Equal(25.00m, producto.ValorVentaSinIgv);
+            Assert.Equal(0.00m, producto.MontoIgv);
+            Assert.Equal(40.0m, producto.MargenPorcentaje);
+        }
+
+        [Fact]
+        public void ProductoFormViewModel_DebeRechazarTipoAfectacionIgvInvalido()
+        {
+            var vm = new ProductoFormViewModel
+            {
+                Sku = "LIB-001",
+                Nombre = "Libro de Contabilidad",
+                UnidadMedida = UnidadMedidaSunat.Unidad.Codigo,
+                TipoAfectacionIgv = "99",
+                PrecioVenta = 45.00m
+            };
+
+            var errores = vm.Validate(new ValidationContext(vm)).ToList();
+
+            Assert.Contains(errores, e => e.MemberNames.Contains(nameof(ProductoFormViewModel.TipoAfectacionIgv)));
         }
     }
 }

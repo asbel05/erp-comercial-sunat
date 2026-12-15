@@ -137,10 +137,27 @@
             </div>
             <div class="col-5">
                 <div class="comprobante-info-card h-100">
-                    <div class="comprobante-total-row">
-                        <span class="comprobante-muted">Op. Gravada</span>
-                        <span class="mv-tabular">S/ @v.Subtotal.ToString("N2")</span>
-                    </div>
+                    @if (Model.OperacionGravada > 0 || (Model.OperacionExonerada == 0 && Model.OperacionInafecta == 0))
+                    {
+                        <div class="comprobante-total-row">
+                            <span class="comprobante-muted">Op. Gravada</span>
+                            <span class="mv-tabular">S/ @Model.OperacionGravada.ToString("N2")</span>
+                        </div>
+                    }
+                    @if (Model.OperacionExonerada > 0)
+                    {
+                        <div class="comprobante-total-row">
+                            <span class="comprobante-muted">Op. Exonerada</span>
+                            <span class="mv-tabular">S/ @Model.OperacionExonerada.ToString("N2")</span>
+                        </div>
+                    }
+                    @if (Model.OperacionInafecta > 0)
+                    {
+                        <div class="comprobante-total-row">
+                            <span class="comprobante-muted">Op. Inafecta</span>
+                            <span class="mv-tabular">S/ @Model.OperacionInafecta.ToString("N2")</span>
+                        </div>
+                    }
                     <div class="comprobante-total-row">
                         <span class="comprobante-muted">IGV (18%)</span>
                         <span class="mv-tabular">S/ @v.Igv.ToString("N2")</span>

@@ -4,14 +4,28 @@
     const inputCosto = document.getElementById('PrecioCosto');
     const inputVenta = document.getElementById('PrecioVenta');
     const selectUnidad = document.getElementById('UnidadMedida');
+    const selectAfectacion = document.getElementById('TipoAfectacionIgv');
     const chkStock = document.getElementById('chkControlaStock');
     const avisoServicio = document.getElementById('avisoServicioStock');
 
     const elSinIgv = document.getElementById('calcValorSinIgv');
+    const elIgvEtiqueta = document.getElementById('calcIgvEtiqueta');
     const elIgv = document.getElementById('calcIgv');
     const elMargen = document.getElementById('calcMargen');
     const elUtilidad = document.getElementById('calcUtilidad');
     const elVariacion = document.getElementById('calcVariacion');
+
+    function obtenerTipoAfectacion() {
+        if (selectAfectacion) return selectAfectacion.value || '10';
+        if (inputVenta) return inputVenta.getAttribute('data-afectacion-igv') || '10';
+        return '10';
+    }
+
+    function etiquetaAfectacion(codigo) {
+        if (codigo === '20') return 'Exonerado (0%)';
+        if (codigo === '30') return 'Inafecto (0%)';
+        return 'IGV (18%)';
+    }
 
     function parsearNumero(input) {
         if (!input) return null;
@@ -30,6 +44,9 @@
 
         const venta = parsearNumero(inputVenta);
         const costo = parsearNumero(inputCosto);
+        const afectacion = obtenerTipoAfectacion();
+
+        if (elIgvEtiqueta) elIgvEtiqueta.textContent = etiquetaAfectacion(afectacion);
 
         if (venta === null || venta <= 0) {
             if (elSinIgv) elSinIgv.textContent = 'S/ 0.00';
@@ -40,8 +57,13 @@
             return;
         }
 
-        const valorSinIgv = Math.round((venta / 1.18 + Number.EPSILON) * 100) / 100;
-        const igv = Math.round((venta - valorSinIgv + Number.EPSILON) * 100) / 100;
+        const aplicaIgv = afectacion === '10';
+        const valorSinIgv = aplicaIgv
+            ? Math.round((venta / 1.18 + Number.EPSILON) * 100) / 100
+            : Math.round((venta + Number.EPSILON) * 100) / 100;
+        const igv = aplicaIgv
+            ? Math.round((venta - valorSinIgv + Number.EPSILON) * 100) / 100
+            : 0;
 
         if (elSinIgv) elSinIgv.textContent = formatearSoles(valorSinIgv);
         if (elIgv) elIgv.textContent = formatearSoles(igv);
@@ -89,6 +111,7 @@
     if (inputVenta) {
         inputVenta.addEventListener('input', actualizarCalculo);
         if (inputCosto) inputCosto.addEventListener('input', actualizarCalculo);
+        if (selectAfectacion) selectAfectacion.addEventListener('change', actualizarCalculo);
         actualizarCalculo();
     }
 

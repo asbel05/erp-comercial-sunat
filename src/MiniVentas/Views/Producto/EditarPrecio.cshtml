@@ -25,7 +25,7 @@
                 <div class="mv-inset mb-4">
                     <div class="row g-3 small mv-tabular">
                         <div class="col-6">
-                            <div class="text-muted">Precio de venta actual (inc. IGV)</div>
+                            <div class="text-muted">Precio de venta actual (@(Model.AplicaIgv ? "inc. IGV" : Model.AfectacionEtiqueta))</div>
                             <div class="fs-5 fw-bold">S/ @Model.PrecioVentaActual.ToString("N2")</div>
                         </div>
                         <div class="col-6">
@@ -59,6 +59,7 @@
                                 <span class="input-group-text">S/</span>
                                 <input asp-for="PrecioVenta" type="number" step="0.01" min="0.10"
                                        data-precio-actual="@Model.PrecioVentaActual.ToString("0.00", CultureInfo.InvariantCulture)"
+                                       data-afectacion-igv="@Model.TipoAfectacionIgv"
                                        value="@(Model.PrecioVenta?.ToString("0.00", CultureInfo.InvariantCulture))"
                                        class="form-control" autofocus />
                             </div>
@@ -73,7 +74,7 @@
                                 <div class="fw-semibold" id="calcValorSinIgv">S/ 0.00</div>
                             </div>
                             <div class="col-6 col-md-3">
-                                <div class="text-muted">IGV (18%)</div>
+                                <div class="text-muted" id="calcIgvEtiqueta">@(Model.AplicaIgv ? "IGV (18%)" : $"{Model.AfectacionEtiqueta} (0%)")</div>
                                 <div class="fw-semibold" id="calcIgv">S/ 0.00</div>
                             </div>
                             <div class="col-6 col-md-3">

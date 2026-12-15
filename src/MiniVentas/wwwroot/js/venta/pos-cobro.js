@@ -24,7 +24,13 @@
     const el = {
         inputBuscarProducto: document.getElementById('inputBuscarProducto'),
         alertaFiscal: document.getElementById('posAlertaFiscal'),
+        filaGravada: document.getElementById('posFilaGravada'),
+        etiquetaGravada: document.getElementById('posEtiquetaGravada'),
         subtotal: document.getElementById('posSubtotal'),
+        filaExonerada: document.getElementById('posFilaExonerada'),
+        exonerada: document.getElementById('posExonerada'),
+        filaInafecta: document.getElementById('posFilaInafecta'),
+        inafecta: document.getElementById('posInafecta'),
         igv: document.getElementById('posIgv'),
         total: document.getElementById('posTotal'),
 
@@ -78,10 +84,27 @@
     }
 
     function actualizarBalanceYBoton() {
-        const { subtotal, igv, total } = calcularTotales();
+        const { gravada, exonerada, inafecta, subtotal, igv, total } = calcularTotales();
         const { totalDigital, totalEfectivo, totalRecibido } = calcularPagos();
 
-        el.subtotal.textContent = formatearSoles(subtotal);
+        const tieneNoGravado = exonerada > 0 || inafecta > 0;
+        if (el.filaGravada) {
+            el.filaGravada.classList.toggle('d-none', tieneNoGravado && gravada <= 0);
+        }
+        if (el.etiquetaGravada) {
+            el.etiquetaGravada.textContent = tieneNoGravado ? 'Op. Gravada' : 'Subtotal';
+        }
+        el.subtotal.textContent = formatearSoles(tieneNoGravado ? gravada : subtotal);
+
+        if (el.filaExonerada && el.exonerada) {
+            el.filaExonerada.classList.toggle('d-none', exonerada <= 0);
+            el.exonerada.textContent = formatearSoles(exonerada);
+        }
+        if (el.filaInafecta && el.inafecta) {
+            el.filaInafecta.classList.toggle('d-none', inafecta <= 0);
+            el.inafecta.textContent = formatearSoles(inafecta);
+        }
+
         el.igv.textContent = formatearSoles(igv);
         el.total.textContent = formatearSoles(total);
         el.totalRecibido.textContent = formatearSoles(totalRecibido);

@@ -8,6 +8,7 @@ namespace MiniVentas.Dtos.Ventas
         public string Nombre { get; set; } = string.Empty;
         public string? Marca { get; set; }
         public string UnidadMedida { get; set; } = "NIU";
+        public string TipoAfectacionIgv { get; set; } = "10";
         public decimal PrecioVenta { get; set; }
         public bool ControlaStock { get; set; } = true;
         public decimal? StockDisponible { get; set; }

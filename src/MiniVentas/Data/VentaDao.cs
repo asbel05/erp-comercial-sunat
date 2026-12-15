@@ -69,6 +69,7 @@ namespace MiniVentas.Data
                     Nombre = (string)dr["nombre"],
                     Marca = dr["marca"] is DBNull ? null : (string)dr["marca"],
                     UnidadMedida = (string)dr["unidad_medida"],
+                    TipoAfectacionIgv = (string)dr["tipo_afectacion_igv"],
                     PrecioVenta = (decimal)dr["precio_venta"],
                     ControlaStock = (bool)dr["controla_stock"],
                     StockDisponible = dr["stock_disponible"] is DBNull ? null : (decimal)dr["stock_disponible"]

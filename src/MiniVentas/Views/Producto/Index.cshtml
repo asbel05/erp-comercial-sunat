@@ -1,3 +1,4 @@
+@using MiniVentas.Models.Enums
 @model MiniVentas.ViewModels.Productos.ProductoIndexViewModel
 @{
     ViewData["Title"] = "Productos";
@@ -167,7 +168,14 @@
                         }
                         <td class="text-end text-nowrap">
                             <div class="fw-semibold mv-tabular">S/ @item.PrecioVenta.ToString("N2")</div>
-                            <small class="text-muted mv-tabular">Sin IGV: S/ @item.ValorVentaSinIgv.ToString("N2")</small>
+                            @if (TipoAfectacionIgvSunat.Obtener(item.TipoAfectacionIgv).AplicaIgv)
+                            {
+                                <small class="text-muted mv-tabular">Sin IGV: S/ @item.ValorVentaSinIgv.ToString("N2")</small>
+                            }
+                            else
+                            {
+                                <small class="text-muted">@item.AfectacionEtiqueta (0%)</small>
+                            }
                         </td>
                         <td class="text-center text-nowrap">
                             @if (item.Activo)

@@ -1,6 +1,10 @@
+using Microsoft.Extensions.Options;
 using MiniVentas.Dtos.Ventas;
+using MiniVentas.Integrations.Sunat;
 using MiniVentas.Models;
 using MiniVentas.Models.Enums;
+using MiniVentas.ViewModels.Ventas;
+using System.Xml.Linq;
 
 namespace MiniVentas.Tests.Integracion
 {
@@ -295,6 +299,79 @@ namespace MiniVentas.Tests.Integracion
             Assert.Single(bandeja.Items);
             Assert.Equal(1, pendientes);
             Assert.Equal(venta.ComprobanteId, bandeja.Items[0].ComprobanteId);
+        }
+
+        [Fact]
+        public async Task BuscarProductosPosYRegistrarVenta_ConAfectacionesIgvReales_DebeCalcularSoloSobreGravados()
+        {
+            var gravado = await _fx.CrearProductoConStockAsync("IGV", 59.00m, stockInicial: 10m, tipoAfectacionIgv: TipoAfectacionIgvSunat.Gravado.Codigo);
+            var exonerado = await _fx.CrearProductoConStockAsync("EXO", 25.00m, stockInicial: 10m, tipoAfectacionIgv: TipoAfectacionIgvSunat.Exonerado.Codigo);
+            var inafecto = await _fx.CrearProductoConStockAsync("INA", 16.00m, stockInicial: null, unidadMedida: "ZZ", controlaStock: false, tipoAfectacionIgv: TipoAfectacionIgvSunat.Inafecto.Codigo);
+
+            var busqExo = await _fx.VentaDao.BuscarProductosPos(_fx.TiendaId, exonerado.Sku);
+            var itemPosExo = Assert.Single(busqExo, p => p.ProductoId == exonerado.ProductoId);
+            Assert.Equal("20", itemPosExo.TipoAfectacionIgv);
+
+            var busqIna = await _fx.VentaDao.BuscarProductosPos(_fx.TiendaId, inafecto.Sku);
+            var itemPosIna = Assert.Single(busqIna, p => p.ProductoId == inafecto.ProductoId);
+            Assert.Equal("30", itemPosIna.TipoAfectacionIgv);
+
+            var (resExo, ventaExo) = await _fx.VentaDao.RegistrarVenta(new RegistroVentaDto
+            {
+                OperacionId = Guid.NewGuid(),
+                TiendaId = _fx.TiendaId,
+                VendedorId = _fx.VendedorId,
+                ClienteId = _fx.ClienteVariosId,
+                TipoComprobante = "BOLETA",
+                Detalles = [new RegistroVentaDetalleDto { ProductoId = exonerado.ProductoId, Cantidad = 1m }],
+                Pagos = [new RegistroVentaPagoDto { MedioPagoId = 1, Monto = 25.00m }]
+            });
+
+            Assert.Equal(ResultadoOperacionVenta.Exito, resExo);
+            Assert.NotNull(ventaExo);
+            Assert.Equal(25.00m, ventaExo.Subtotal);
+            Assert.Equal(0.00m, ventaExo.Igv);
+            Assert.Equal(25.00m, ventaExo.Total);
+
+            var (resMix, ventaMix) = await _fx.VentaDao.RegistrarVenta(new RegistroVentaDto
+            {
+                OperacionId = Guid.NewGuid(),
+                TiendaId = _fx.TiendaId,
+                VendedorId = _fx.VendedorId,
+                ClienteId = _fx.ClienteVariosId,
+                TipoComprobante = "BOLETA",
+                Detalles =
+                [
+                    new RegistroVentaDetalleDto { ProductoId = gravado.ProductoId, Cantidad = 1m },
+                    new RegistroVentaDetalleDto { ProductoId = exonerado.ProductoId, Cantidad = 1m },
+                    new RegistroVentaDetalleDto { ProductoId = inafecto.ProductoId, Cantidad = 1m }
+                ],
+                Pagos = [new RegistroVentaPagoDto { MedioPagoId = 1, Monto = 100.00m }]
+            });
+
+            Assert.Equal(ResultadoOperacionVenta.Exito, resMix);
+            Assert.NotNull(ventaMix);
+            Assert.Equal(91.00m, ventaMix.Subtotal);
+            Assert.Equal(9.00m, ventaMix.Igv);
+            Assert.Equal(100.00m, ventaMix.Total);
+
+            var ticketVm = new TicketViewModel { Venta = ventaMix };
+            Assert.Equal(50.00m, ticketVm.OperacionGravada);
+            Assert.Equal(25.00m, ticketVm.OperacionExonerada);
+            Assert.Equal(16.00m, ticketVm.OperacionInafecta);
+
+            var builder = new UblInvoiceXmlBuilder(Options.Create(new SunatOptions
+            {
+                RucEmisor = "20000000001",
+                RazonSocialEmisor = "MINIVENTAS DEMO S.A.C.",
+                UbigeoEmisor = "150101"
+            }));
+            var xmlRoot = builder.ConstruirXml(ventaMix).Root!;
+            XNamespace cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+            XNamespace cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+            Assert.Equal("91.00", xmlRoot.Element(cac + "LegalMonetaryTotal")!.Element(cbc + "LineExtensionAmount")?.Value);
+            Assert.Equal("9.00", xmlRoot.Element(cac + "TaxTotal")!.Element(cbc + "TaxAmount")?.Value);
+            Assert.Equal("100.00", xmlRoot.Element(cac + "LegalMonetaryTotal")!.Element(cbc + "PayableAmount")?.Value);
         }
     }
 }

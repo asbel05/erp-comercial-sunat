@@ -205,9 +205,17 @@ else
                     <div class="mb-3 pt-3 border-top">
                         <div class="pos-seccion-titulo">Resumen</div>
                         <div class="pos-resumen-box">
-                            <div class="pos-totales-row">
-                                <span>Subtotal</span>
+                            <div class="pos-totales-row" id="posFilaGravada">
+                                <span id="posEtiquetaGravada">Subtotal</span>
                                 <span id="posSubtotal">S/ 0.00</span>
+                            </div>
+                            <div class="pos-totales-row d-none" id="posFilaExonerada">
+                                <span>Op. Exonerada</span>
+                                <span id="posExonerada">S/ 0.00</span>
+                            </div>
+                            <div class="pos-totales-row d-none" id="posFilaInafecta">
+                                <span>Op. Inafecta</span>
+                                <span id="posInafecta">S/ 0.00</span>
                             </div>
                             <div class="pos-totales-row">
                                 <span>IGV (18%)</span>

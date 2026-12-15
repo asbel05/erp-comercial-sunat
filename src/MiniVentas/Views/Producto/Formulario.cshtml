@@ -18,7 +18,6 @@
 
                 <form asp-action="@accion" asp-route-id="@(Model.EsEdicion ? Model.ProductoId : null)" method="post">
                     <input type="hidden" asp-for="ProductoId" />
-                    <input type="hidden" asp-for="TipoAfectacionIgv" value="10" />
 
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
 
@@ -64,13 +63,13 @@
 
                     <div class="mv-inset mb-4">
                         <div class="small fw-semibold text-muted text-uppercase mb-3">
-                            @(Model.EsEdicion ? "Unidad SUNAT e inventario" : "Precios iniciales, unidad SUNAT e inventario")
+                            @(Model.EsEdicion ? "Clasificación SUNAT e inventario" : "Precios iniciales, clasificación SUNAT e inventario")
                         </div>
 
                         @if (!Model.EsEdicion)
                         {
                             <div class="row g-3 mb-3">
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label asp-for="PrecioCosto" class="form-label"></label>
                                     <div class="input-group">
                                         <span class="input-group-text">S/</span>
@@ -80,7 +79,7 @@
                                     </div>
                                     <span asp-validation-for="PrecioCosto" class="text-danger small"></span>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label asp-for="PrecioVenta" class="form-label"></label>
                                     <div class="input-group">
                                         <span class="input-group-text">S/</span>
@@ -90,7 +89,10 @@
                                     </div>
                                     <span asp-validation-for="PrecioVenta" class="text-danger small"></span>
                                 </div>
-                                <div class="col-md-4">
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
                                     <label asp-for="UnidadMedida" class="form-label"></label>
                                     <select asp-for="UnidadMedida" class="form-select">
                                         @foreach (var unidad in UnidadMedidaSunat.Todas)
@@ -100,6 +102,16 @@
                                     </select>
                                     <span asp-validation-for="UnidadMedida" class="text-danger small"></span>
                                 </div>
+                                <div class="col-md-6">
+                                    <label asp-for="TipoAfectacionIgv" class="form-label"></label>
+                                    <select asp-for="TipoAfectacionIgv" class="form-select">
+                                        @foreach (var afectacion in TipoAfectacionIgvSunat.Todos)
+                                        {
+                                            <option value="@afectacion.Codigo">@afectacion.Nombre</option>
+                                        }
+                                    </select>
+                                    <span asp-validation-for="TipoAfectacionIgv" class="text-danger small"></span>
+                                </div>
                             </div>
 
                             <div class="row g-2 border-top pt-3 mb-3 small mv-tabular">
@@ -108,7 +120,7 @@
                                     <div class="fw-semibold" id="calcValorSinIgv">S/ 0.00</div>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <div class="text-muted">IGV (18%)</div>
+                                    <div class="text-muted" id="calcIgvEtiqueta">IGV (18%)</div>
                                     <div class="fw-semibold" id="calcIgv">S/ 0.00</div>
                                 </div>
                                 <div class="col-6 col-md-3">
@@ -123,7 +135,7 @@
                         }
                         else
                         {
-                            <div class="row g-3 mb-3 align-items-end">
+                            <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label asp-for="UnidadMedida" class="form-label"></label>
                                     <select asp-for="UnidadMedida" class="form-select">
@@ -135,21 +147,32 @@
                                     <span asp-validation-for="UnidadMedida" class="text-danger small"></span>
                                 </div>
                                 <div class="col-md-6">
-                                    <div class="d-flex align-items-center justify-content-between gap-2 border rounded bg-white px-3 py-2">
-                                        <div class="small mv-tabular">
-                                            <div class="text-muted">Precio vigente</div>
-                                            <div class="fw-semibold">
-                                                S/ @((Model.PrecioVentaActual ?? 0m).ToString("N2"))
-                                                @if (Model.PrecioCostoActual.HasValue)
-                                                {
-                                                    <span class="text-muted fw-normal"> · Costo S/ @Model.PrecioCostoActual.Value.ToString("N2")</span>
-                                                }
-                                            </div>
+                                    <label asp-for="TipoAfectacionIgv" class="form-label"></label>
+                                    <select asp-for="TipoAfectacionIgv" class="form-select">
+                                        @foreach (var afectacion in TipoAfectacionIgvSunat.Todos)
+                                        {
+                                            <option value="@afectacion.Codigo">@afectacion.Nombre</option>
+                                        }
+                                    </select>
+                                    <span asp-validation-for="TipoAfectacionIgv" class="text-danger small"></span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex align-items-center justify-content-between gap-2 border rounded bg-white px-3 py-2">
+                                    <div class="small mv-tabular">
+                                        <div class="text-muted">Precio vigente</div>
+                                        <div class="fw-semibold">
+                                            S/ @((Model.PrecioVentaActual ?? 0m).ToString("N2"))
+                                            @if (Model.PrecioCostoActual.HasValue)
+                                            {
+                                                <span class="text-muted fw-normal"> · Costo S/ @Model.PrecioCostoActual.Value.ToString("N2")</span>
+                                            }
                                         </div>
-                                        <a asp-action="EditarPrecio" asp-route-id="@Model.ProductoId" class="btn btn-sm btn-secondary text-nowrap">
-                                            <i class="bi bi-tag me-1"></i>Cambiar precio
-                                        </a>
                                     </div>
+                                    <a asp-action="EditarPrecio" asp-route-id="@Model.ProductoId" class="btn btn-sm btn-secondary text-nowrap">
+                                        <i class="bi bi-tag me-1"></i>Cambiar precio
+                                    </a>
                                 </div>
                             </div>
                         }

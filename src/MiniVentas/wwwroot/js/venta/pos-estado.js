@@ -86,13 +86,36 @@
         registrando: false
     };
 
+    function etiquetaAfectacionIgv(codigo) {
+        switch (codigo) {
+            case '20': return 'Exonerado';
+            case '30': return 'Inafecto';
+            default: return 'IGV 18%';
+        }
+    }
+
     function calcularTotales() {
-        const total = redondear2(
-            estado.carrito.reduce((acc, item) => acc + redondear2(item.cantidad * item.precioVenta), 0)
-        );
-        const subtotal = redondear2(total / 1.18);
-        const igv = redondear2(total - subtotal);
-        return { subtotal, igv, total };
+        let totalGravadoConIgv = 0;
+        let exonerada = 0;
+        let inafecta = 0;
+
+        estado.carrito.forEach(item => {
+            const importe = redondear2(item.cantidad * item.precioVenta);
+            const afectacion = item.tipoAfectacionIgv || '10';
+            if (afectacion === '20') {
+                exonerada = redondear2(exonerada + importe);
+            } else if (afectacion === '30') {
+                inafecta = redondear2(inafecta + importe);
+            } else {
+                totalGravadoConIgv = redondear2(totalGravadoConIgv + importe);
+            }
+        });
+
+        const gravada = redondear2(totalGravadoConIgv / 1.18);
+        const igv = redondear2(totalGravadoConIgv - gravada);
+        const subtotal = redondear2(gravada + exonerada + inafecta);
+        const total = redondear2(totalGravadoConIgv + exonerada + inafecta);
+        return { gravada, exonerada, inafecta, subtotal, igv, total };
     }
 
     function calcularPagos() {
@@ -147,6 +170,7 @@
         parsearMonto,
         etiquetaTipoDocumento,
         claseBadgeDocumento,
+        etiquetaAfectacionIgv,
         obtenerMedioEfectivo,
         obtenerMedioPorId,
         esMedioEfectivo,

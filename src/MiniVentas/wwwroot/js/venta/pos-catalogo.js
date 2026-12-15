@@ -4,7 +4,7 @@
     const pos = window.MiniVentasPos;
     if (!pos) return;
 
-    const { estado, contexto, redondear2, formatearSoles, formatearCantidad } = pos;
+    const { estado, contexto, redondear2, formatearSoles, formatearCantidad, etiquetaAfectacionIgv } = pos;
 
     const el = {
         searchWrapper: document.getElementById('posSearchWrapper'),
@@ -184,6 +184,9 @@
             const metaPartes = [];
             if (prod.marca) metaPartes.push(prod.marca);
             if (prod.codigoBarras) metaPartes.push(prod.codigoBarras);
+            if (prod.tipoAfectacionIgv && prod.tipoAfectacionIgv !== '10') {
+                metaPartes.push(etiquetaAfectacionIgv(prod.tipoAfectacionIgv));
+            }
             if (metaPartes.length > 0) {
                 const meta = document.createElement('div');
                 meta.className = 'pos-autocomplete-meta text-truncate';
@@ -352,11 +355,14 @@
 
             const detalleProd = document.createElement('div');
             detalleProd.className = 'small text-muted mv-tabular';
+            const sufijoAfectacion = item.tipoAfectacionIgv && item.tipoAfectacionIgv !== '10'
+                ? ` · ${etiquetaAfectacionIgv(item.tipoAfectacionIgv)}`
+                : '';
             if (!item.controlaStock) {
-                detalleProd.textContent = `Servicio · ${item.unidadMedida}`;
+                detalleProd.textContent = `Servicio · ${item.unidadMedida}${sufijoAfectacion}`;
             } else {
                 const enTope = item.stockDisponible !== null && item.cantidad >= item.stockDisponible;
-                detalleProd.textContent = `${item.unidadMedida} · Stock tienda: ${formatearCantidad(item.stockDisponible)}`;
+                detalleProd.textContent = `${item.unidadMedida} · Stock tienda: ${formatearCantidad(item.stockDisponible)}${sufijoAfectacion}`;
                 if (enTope) {
                     const marcaTope = document.createElement('span');
                     marcaTope.className = 'text-warning fw-semibold ms-1';
@@ -418,6 +424,7 @@
         const existente = estado.carrito.find(i => i.productoId === producto.productoId);
         if (existente) {
             existente.unidadMedida = disp.unidadMedida;
+            existente.tipoAfectacionIgv = producto.tipoAfectacionIgv || '10';
             existente.controlaStock = disp.controlaStock;
             existente.stockDisponible = disp.stockTienda;
             const siguienteCantidad = redondear2(existente.cantidad + 1);
@@ -430,6 +437,7 @@
                 sku: producto.sku,
                 nombre: producto.nombre,
                 unidadMedida: disp.unidadMedida,
+                tipoAfectacionIgv: producto.tipoAfectacionIgv || '10',
                 precioVenta: Number(producto.precioVenta),
                 controlaStock: disp.controlaStock,
                 stockDisponible: disp.stockTienda,

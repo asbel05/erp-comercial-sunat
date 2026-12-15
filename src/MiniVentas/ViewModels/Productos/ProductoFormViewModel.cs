@@ -33,6 +33,8 @@ namespace MiniVentas.ViewModels.Productos
         [Display(Name = "Unidad de Medida (Cat. 03 SUNAT)")]
         public string UnidadMedida { get; set; } = UnidadMedidaSunat.Unidad.Codigo;
 
+        [Required(ErrorMessage = "La afectación IGV SUNAT es obligatoria.")]
+        [Display(Name = "Afectación IGV (Cat. 07 SUNAT)")]
         public string TipoAfectacionIgv { get; set; } = TipoAfectacionIgvSunat.Gravado.Codigo;
 
         [Range(typeof(decimal), "0.00", "99999999.99", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "El precio de costo no puede ser negativo.")]
@@ -70,6 +72,13 @@ namespace MiniVentas.ViewModels.Productos
                 yield return new ValidationResult(
                     "Selecciona una unidad de medida SUNAT válida.",
                     [nameof(UnidadMedida)]);
+            }
+
+            if (!TipoAfectacionIgvSunat.EsValido(TipoAfectacionIgv))
+            {
+                yield return new ValidationResult(
+                    "Selecciona un tipo de afectación IGV SUNAT válido.",
+                    [nameof(TipoAfectacionIgv)]);
             }
         }
     }

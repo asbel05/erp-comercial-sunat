@@ -211,6 +211,127 @@ namespace MiniVentas.Tests.Unitarios
         }
 
         [Fact]
+        public void ConstruirXml_SoloExoneradoOInafecto_DebeEmitirIgvCeroYTributoCorrespondiente()
+        {
+            var builder = CrearBuilder();
+
+            var ventaExo = new VentaRegistradaDto
+            {
+                PedidoId = 110,
+                TipoComprobante = "BOLETA",
+                Serie = "B001",
+                Correlativo = 90,
+                RegistradoEnUtc = new DateTime(2026, 12, 14, 15, 0, 0, DateTimeKind.Utc),
+                Moneda = "PEN",
+                Subtotal = 25.00m,
+                Igv = 0.00m,
+                Total = 25.00m,
+                ReceptorTipoDoc = "0",
+                ReceptorNumeroDoc = "00000000",
+                ReceptorNombre = "CLIENTES VARIOS",
+                Detalles =
+                [
+                    new VentaRegistradaDetalleDto
+                    {
+                        Sku = "LIB-01",
+                        Descripcion = "Libro Exonerado",
+                        UnidadMedida = "NIU",
+                        TipoAfectacionIgv = "20",
+                        Cantidad = 1m,
+                        PrecioUnitario = 25.00m,
+                        Importe = 25.00m
+                    }
+                ]
+            };
+
+            var rootExo = builder.ConstruirXml(ventaExo).Root!;
+            Assert.Equal("0.00", rootExo.Element(NsCac + "TaxTotal")!.Element(NsCbc + "TaxAmount")?.Value);
+            var subtotalesExo = rootExo.Element(NsCac + "TaxTotal")!.Elements(NsCac + "TaxSubtotal").ToList();
+            Assert.Single(subtotalesExo);
+            Assert.Equal("9997", subtotalesExo[0].Descendants(NsCbc + "ID").First().Value);
+            Assert.Equal("25.00", subtotalesExo[0].Element(NsCbc + "TaxableAmount")?.Value);
+            Assert.Equal("25.00", rootExo.Element(NsCac + "LegalMonetaryTotal")!.Element(NsCbc + "LineExtensionAmount")?.Value);
+            Assert.Equal("25.00", rootExo.Element(NsCac + "LegalMonetaryTotal")!.Element(NsCbc + "PayableAmount")?.Value);
+
+            var ventaIna = new VentaRegistradaDto
+            {
+                PedidoId = 111,
+                TipoComprobante = "BOLETA",
+                Serie = "B001",
+                Correlativo = 91,
+                RegistradoEnUtc = new DateTime(2026, 12, 14, 15, 5, 0, DateTimeKind.Utc),
+                Moneda = "PEN",
+                Subtotal = 16.00m,
+                Igv = 0.00m,
+                Total = 16.00m,
+                ReceptorTipoDoc = "0",
+                ReceptorNumeroDoc = "00000000",
+                ReceptorNombre = "CLIENTES VARIOS",
+                Detalles =
+                [
+                    new VentaRegistradaDetalleDto
+                    {
+                        Sku = "INA-01",
+                        Descripcion = "Servicio Inafecto",
+                        UnidadMedida = "ZZ",
+                        TipoAfectacionIgv = "30",
+                        Cantidad = 1m,
+                        PrecioUnitario = 16.00m,
+                        Importe = 16.00m
+                    }
+                ]
+            };
+
+            var rootIna = builder.ConstruirXml(ventaIna).Root!;
+            Assert.Equal("0.00", rootIna.Element(NsCac + "TaxTotal")!.Element(NsCbc + "TaxAmount")?.Value);
+            var subtotalesIna = rootIna.Element(NsCac + "TaxTotal")!.Elements(NsCac + "TaxSubtotal").ToList();
+            Assert.Single(subtotalesIna);
+            Assert.Equal("9998", subtotalesIna[0].Descendants(NsCbc + "ID").First().Value);
+            Assert.Equal("16.00", subtotalesIna[0].Element(NsCbc + "TaxableAmount")?.Value);
+        }
+
+        [Fact]
+        public void ConstruirXml_MixtoGravadoExoneradoInafectoConRedondeo_DebeReconciliarGravadasYGenerarTresTaxSubtotals()
+        {
+            var builder = CrearBuilder();
+            var venta = new VentaRegistradaDto
+            {
+                PedidoId = 112,
+                TipoComprobante = "BOLETA",
+                Serie = "B001",
+                Correlativo = 92,
+                RegistradoEnUtc = new DateTime(2026, 12, 14, 16, 0, 0, DateTimeKind.Utc),
+                Moneda = "PEN",
+                Subtotal = 66.42m,
+                Igv = 4.58m,
+                Total = 71.00m,
+                ReceptorTipoDoc = "0",
+                ReceptorNumeroDoc = "00000000",
+                ReceptorNombre = "CLIENTES VARIOS",
+                Detalles =
+                [
+                    new VentaRegistradaDetalleDto { Sku = "G1", Descripcion = "Gravado 1", UnidadMedida = "NIU", TipoAfectacionIgv = "10", Cantidad = 1m, PrecioUnitario = 10.00m, Importe = 10.00m },
+                    new VentaRegistradaDetalleDto { Sku = "G2", Descripcion = "Gravado 2", UnidadMedida = "NIU", TipoAfectacionIgv = "10", Cantidad = 1m, PrecioUnitario = 10.00m, Importe = 10.00m },
+                    new VentaRegistradaDetalleDto { Sku = "G3", Descripcion = "Gravado 3", UnidadMedida = "NIU", TipoAfectacionIgv = "10", Cantidad = 1m, PrecioUnitario = 10.00m, Importe = 10.00m },
+                    new VentaRegistradaDetalleDto { Sku = "E1", Descripcion = "Libro Exonerado", UnidadMedida = "NIU", TipoAfectacionIgv = "20", Cantidad = 1m, PrecioUnitario = 25.00m, Importe = 25.00m },
+                    new VentaRegistradaDetalleDto { Sku = "I1", Descripcion = "Inafecto 1", UnidadMedida = "ZZ", TipoAfectacionIgv = "30", Cantidad = 1m, PrecioUnitario = 16.00m, Importe = 16.00m }
+                ]
+            };
+
+            var root = builder.ConstruirXml(venta).Root!;
+
+            var subtotales = root.Element(NsCac + "TaxTotal")!.Elements(NsCac + "TaxSubtotal").ToList();
+            Assert.Equal(3, subtotales.Count);
+            Assert.Contains(subtotales, s => s.Descendants(NsCbc + "ID").First().Value == "1000" && s.Element(NsCbc + "TaxableAmount")?.Value == "25.42" && s.Element(NsCbc + "TaxAmount")?.Value == "4.58");
+            Assert.Contains(subtotales, s => s.Descendants(NsCbc + "ID").First().Value == "9997" && s.Element(NsCbc + "TaxableAmount")?.Value == "25.00" && s.Element(NsCbc + "TaxAmount")?.Value == "0.00");
+            Assert.Contains(subtotales, s => s.Descendants(NsCbc + "ID").First().Value == "9998" && s.Element(NsCbc + "TaxableAmount")?.Value == "16.00" && s.Element(NsCbc + "TaxAmount")?.Value == "0.00");
+
+            Assert.Equal("66.42", root.Element(NsCac + "LegalMonetaryTotal")!.Element(NsCbc + "LineExtensionAmount")?.Value);
+            Assert.Equal("4.58", root.Element(NsCac + "TaxTotal")!.Element(NsCbc + "TaxAmount")?.Value);
+            Assert.Equal("71.00", root.Element(NsCac + "LegalMonetaryTotal")!.Element(NsCbc + "PayableAmount")?.Value);
+        }
+
+        [Fact]
         public void ConstruirXml_SinDetallesOTipoInvalido_DebeLanzarExcepcion()
         {
             var builder = CrearBuilder();

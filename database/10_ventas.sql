@@ -76,6 +76,7 @@ BEGIN
             p.nombre,
             p.marca,
             p.unidad_medida,
+            p.tipo_afectacion_igv,
             p.precio_venta,
             p.controla_stock,
             CAST(NULL AS DECIMAL(12,3)) AS stock_disponible
@@ -94,6 +95,7 @@ BEGIN
         p.nombre,
         p.marca,
         p.unidad_medida,
+        p.tipo_afectacion_igv,
         p.precio_venta,
         p.controla_stock,
         CASE
@@ -350,8 +352,11 @@ BEGIN
     END
 
     DECLARE @total DECIMAL(12,2) = (SELECT SUM(importe) FROM @lineas);
-    DECLARE @subtotal DECIMAL(12,2) = CAST(ROUND(@total / 1.18, 2) AS DECIMAL(12,2));
-    DECLARE @igv DECIMAL(12,2) = @total - @subtotal;
+    DECLARE @total_gravado_con_igv DECIMAL(12,2) = ISNULL((SELECT SUM(importe) FROM @lineas WHERE tipo_afectacion_igv = '10'), 0);
+    DECLARE @total_no_gravado DECIMAL(12,2) = ISNULL((SELECT SUM(importe) FROM @lineas WHERE tipo_afectacion_igv <> '10'), 0);
+    DECLARE @base_gravada DECIMAL(12,2) = CAST(ROUND(@total_gravado_con_igv / 1.18, 2) AS DECIMAL(12,2));
+    DECLARE @igv DECIMAL(12,2) = @total_gravado_con_igv - @base_gravada;
+    DECLARE @subtotal DECIMAL(12,2) = @base_gravada + @total_no_gravado;
 
     IF @total IS NULL OR @total <= 0
         THROW 50013, 'El total del pedido debe ser mayor a cero.', 1;

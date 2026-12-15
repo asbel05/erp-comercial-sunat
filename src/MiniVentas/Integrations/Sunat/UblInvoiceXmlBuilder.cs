@@ -280,16 +280,24 @@ namespace MiniVentas.Integrations.Sunat
                 });
             }
 
-            if (lineas.All(l => l.TipoAfectacionIgv == "10") && venta.Subtotal > 0)
+            var lineasGravadas = lineas.Where(l => l.TipoAfectacionIgv == "10").ToList();
+            if (lineasGravadas.Count > 0 && venta.Subtotal > 0)
             {
-                var sumaValorVenta = lineas.Sum(l => l.ValorVenta);
-                var diferencia = venta.Subtotal - sumaValorVenta;
+                var totalNoGravado = lineas
+                    .Where(l => l.TipoAfectacionIgv != "10")
+                    .Sum(l => l.ValorVenta);
+                var baseGravadaEsperada = venta.Subtotal - totalNoGravado;
+                var sumaValorVentaGravado = lineasGravadas.Sum(l => l.ValorVenta);
+                var diferencia = baseGravadaEsperada - sumaValorVentaGravado;
                 if (diferencia != 0m && Math.Abs(diferencia) <= 0.10m)
                 {
-                    var ultima = lineas[^1];
-                    ultima.ValorVenta += diferencia;
-                    ultima.Igv -= diferencia;
-                    ultima.ValorUnitarioSinIgv = Math.Round(ultima.ValorVenta / ultima.Cantidad, 6, MidpointRounding.AwayFromZero);
+                    var ultimaGravada = lineasGravadas[^1];
+                    ultimaGravada.ValorVenta += diferencia;
+                    ultimaGravada.Igv -= diferencia;
+                    ultimaGravada.ValorUnitarioSinIgv = Math.Round(
+                        ultimaGravada.ValorVenta / ultimaGravada.Cantidad,
+                        6,
+                        MidpointRounding.AwayFromZero);
                 }
             }
 

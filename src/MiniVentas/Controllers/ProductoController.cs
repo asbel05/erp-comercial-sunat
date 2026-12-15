@@ -212,7 +212,7 @@ namespace MiniVentas.Controllers
                 Marca = producto.Marca,
                 CategoriaId = producto.CategoriaId,
                 UnidadMedida = producto.UnidadMedida,
-                TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo,
+                TipoAfectacionIgv = producto.TipoAfectacionIgv,
                 PrecioVentaActual = producto.PrecioVenta,
                 PrecioCostoActual = producto.PrecioCosto,
                 ControlaStock = producto.ControlaStock,
@@ -270,6 +270,7 @@ namespace MiniVentas.Controllers
                 Nombre = producto.Nombre,
                 Marca = producto.Marca,
                 CategoriaNombre = producto.CategoriaNombre,
+                TipoAfectacionIgv = producto.TipoAfectacionIgv,
                 PrecioVentaActual = producto.PrecioVenta,
                 PrecioCostoActual = producto.PrecioCosto,
                 PrecioVenta = producto.PrecioVenta,
@@ -366,6 +367,7 @@ namespace MiniVentas.Controllers
             modelo.Nombre = actual.Nombre;
             modelo.Marca = actual.Marca;
             modelo.CategoriaNombre = actual.CategoriaNombre;
+            modelo.TipoAfectacionIgv = actual.TipoAfectacionIgv;
             modelo.PrecioVentaActual = actual.PrecioVenta;
             modelo.PrecioCostoActual = actual.PrecioCosto;
             modelo.Historial = await _productoDao.ListarHistorialPrecios(actual.ProductoId);
@@ -381,7 +383,7 @@ namespace MiniVentas.Controllers
 
         private static void NormalizarReglasFormulario(ProductoFormViewModel modelo)
         {
-            modelo.TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo;
+            modelo.TipoAfectacionIgv = (modelo.TipoAfectacionIgv ?? string.Empty).Trim();
             if (UnidadMedidaSunat.Obtener(modelo.UnidadMedida).EsServicio)
             {
                 modelo.ControlaStock = false;
@@ -397,7 +399,7 @@ namespace MiniVentas.Controllers
             Marca = modelo.Marca,
             CategoriaId = modelo.CategoriaId,
             UnidadMedida = modelo.UnidadMedida,
-            TipoAfectacionIgv = TipoAfectacionIgvSunat.Gravado.Codigo,
+            TipoAfectacionIgv = modelo.TipoAfectacionIgv,
             PrecioCosto = modelo.PrecioCosto,
             PrecioVenta = modelo.PrecioVenta ?? 0m,
             ControlaStock = modelo.ControlaStock,
