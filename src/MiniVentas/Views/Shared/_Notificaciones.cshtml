@@ -1,17 +1,51 @@
 @model MiniVentas.ViewModels.Shared.NotificacionViewModel
 
-@if (!string.IsNullOrWhiteSpace(Model.MensajeExito))
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>@Model.MensajeExito
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-}
+<div class="mv-toast-stack" id="mvToastStack" aria-live="polite" aria-atomic="true">
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeExito))
+    {
+        <div class="toast mv-toast mv-toast-success"
+             role="status"
+             aria-live="polite"
+             aria-atomic="true"
+             data-mv-toast="true"
+             data-mv-duration="3000">
+            <div class="mv-toast-body">
+                <div class="mv-toast-icon" aria-hidden="true">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+                <div class="mv-toast-content">
+                    <div class="mv-toast-title">Operación completada</div>
+                    <div class="mv-toast-message">@Model.MensajeExito</div>
+                </div>
+                <button type="button" class="btn-close mv-toast-close" data-bs-dismiss="toast" aria-label="Cerrar notificación"></button>
+            </div>
+            <div class="mv-toast-progress" aria-hidden="true">
+                <span class="mv-toast-progress-bar"></span>
+            </div>
+        </div>
+    }
 
-@if (!string.IsNullOrWhiteSpace(Model.MensajeAviso))
-{
-    <div class="alert alert-warning alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>@Model.MensajeAviso
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-}
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeAviso))
+    {
+        <div class="toast mv-toast mv-toast-warning"
+             role="alert"
+             aria-live="assertive"
+             aria-atomic="true"
+             data-mv-toast="true"
+             data-mv-duration="3000">
+            <div class="mv-toast-body">
+                <div class="mv-toast-icon" aria-hidden="true">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </div>
+                <div class="mv-toast-content">
+                    <div class="mv-toast-title">Atención</div>
+                    <div class="mv-toast-message">@Model.MensajeAviso</div>
+                </div>
+                <button type="button" class="btn-close mv-toast-close" data-bs-dismiss="toast" aria-label="Cerrar notificación"></button>
+            </div>
+            <div class="mv-toast-progress" aria-hidden="true">
+                <span class="mv-toast-progress-bar"></span>
+            </div>
+        </div>
+    }
+</div>
