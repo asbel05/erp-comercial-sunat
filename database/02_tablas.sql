@@ -266,6 +266,7 @@ BEGIN
         pedido_id INT NOT NULL,
         medio_pago_id TINYINT NOT NULL,
         monto DECIMAL(12,2) NOT NULL,
+        monto_entregado DECIMAL(12,2) NOT NULL,
         registrado_en DATETIME2 NOT NULL CONSTRAINT DF_PAGO_registrado_en DEFAULT (SYSUTCDATETIME()),
         pago_estado_id TINYINT NOT NULL,
         referencia VARCHAR(100) NULL,
@@ -273,7 +274,8 @@ BEGIN
         CONSTRAINT FK_PAGO_PEDIDO FOREIGN KEY (pedido_id) REFERENCES ventas.PEDIDO(pedido_id),
         CONSTRAINT FK_PAGO_MEDIO FOREIGN KEY (medio_pago_id) REFERENCES ventas.MEDIO_PAGO(medio_pago_id),
         CONSTRAINT FK_PAGO_ESTADO FOREIGN KEY (pago_estado_id) REFERENCES ventas.PAGO_ESTADO(pago_estado_id),
-        CONSTRAINT CK_PAGO_monto CHECK (monto > 0)
+        CONSTRAINT CK_PAGO_monto CHECK (monto > 0),
+        CONSTRAINT CK_PAGO_monto_entregado CHECK (monto_entregado >= monto)
     );
 END
 GO

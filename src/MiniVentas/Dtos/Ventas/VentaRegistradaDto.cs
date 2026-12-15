@@ -69,6 +69,7 @@ namespace MiniVentas.Dtos.Ventas
         public string MedioCodigo { get; set; } = string.Empty;
         public string MedioNombre { get; set; } = string.Empty;
         public decimal Monto { get; set; }
+        public decimal MontoEntregado { get; set; }
         public string? Referencia { get; set; }
     }
 

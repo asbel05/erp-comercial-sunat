@@ -467,6 +467,7 @@ namespace MiniVentas.Data
                     MedioCodigo = (string)dr["medio_codigo"],
                     MedioNombre = (string)dr["medio_nombre"],
                     Monto = (decimal)dr["monto"],
+                    MontoEntregado = (decimal)dr["monto_entregado"],
                     Referencia = dr["referencia"] is DBNull ? null : (string)dr["referencia"]
                 });
             }

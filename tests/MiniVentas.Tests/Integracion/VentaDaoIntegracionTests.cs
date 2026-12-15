@@ -89,6 +89,86 @@ namespace MiniVentas.Tests.Integracion
         }
 
         [Fact]
+        public async Task RegistrarVenta_ConVueltoYReintentoIdempotente_DebeConservarRecibidoYVueltoExactos()
+        {
+            var producto = await _fx.CrearProductoConStockAsync("VLT", 80.00m, stockInicial: 10m);
+            var operacionEfectivo = Guid.NewGuid();
+
+            var registroEfectivo = new RegistroVentaDto
+            {
+                OperacionId = operacionEfectivo,
+                TiendaId = _fx.TiendaId,
+                VendedorId = _fx.VendedorId,
+                ClienteId = _fx.ClienteVariosId,
+                TipoComprobante = "BOLETA",
+                Detalles = [new RegistroVentaDetalleDto { ProductoId = producto.ProductoId, Cantidad = 1m }],
+                Pagos = [new RegistroVentaPagoDto { MedioPagoId = 1, Monto = 100.00m }]
+            };
+
+            var (res1, venta1) = await _fx.VentaDao.RegistrarVenta(registroEfectivo);
+            var (res2, venta2) = await _fx.VentaDao.RegistrarVenta(registroEfectivo);
+            var ventaConsultada = await _fx.VentaDao.ObtenerVentaPorId(venta1!.PedidoId);
+
+            Assert.Equal(ResultadoOperacionVenta.Exito, res1);
+            Assert.Equal(ResultadoOperacionVenta.Exito, res2);
+            Assert.NotNull(venta2);
+            Assert.NotNull(ventaConsultada);
+
+            Assert.False(venta1.EsDuplicado);
+            Assert.True(venta2.EsDuplicado);
+
+            Assert.Equal(80.00m, venta1.Total);
+            Assert.Equal(100.00m, venta1.TotalRecibido);
+            Assert.Equal(20.00m, venta1.Vuelto);
+
+            Assert.Equal(venta1.TotalRecibido, venta2.TotalRecibido);
+            Assert.Equal(venta1.Vuelto, venta2.Vuelto);
+            Assert.Equal(100.00m, ventaConsultada.TotalRecibido);
+            Assert.Equal(20.00m, ventaConsultada.Vuelto);
+
+            var pagoEfectivo = Assert.Single(ventaConsultada.Pagos);
+            Assert.Equal(80.00m, pagoEfectivo.Monto);
+            Assert.Equal(100.00m, pagoEfectivo.MontoEntregado);
+
+            var operacionMixta = Guid.NewGuid();
+            var registroMixto = new RegistroVentaDto
+            {
+                OperacionId = operacionMixta,
+                TiendaId = _fx.TiendaId,
+                VendedorId = _fx.VendedorId,
+                ClienteId = _fx.ClienteVariosId,
+                TipoComprobante = "BOLETA",
+                Detalles = [new RegistroVentaDetalleDto { ProductoId = producto.ProductoId, Cantidad = 1m }],
+                Pagos =
+                [
+                    new RegistroVentaPagoDto { MedioPagoId = 2, Monto = 30.00m, Referencia = "YAPE-998877" },
+                    new RegistroVentaPagoDto { MedioPagoId = 1, Monto = 100.00m }
+                ]
+            };
+
+            var (resMix1, ventaMix1) = await _fx.VentaDao.RegistrarVenta(registroMixto);
+            var (resMix2, ventaMix2) = await _fx.VentaDao.RegistrarVenta(registroMixto);
+
+            Assert.Equal(ResultadoOperacionVenta.Exito, resMix1);
+            Assert.Equal(ResultadoOperacionVenta.Exito, resMix2);
+            Assert.NotNull(ventaMix1);
+            Assert.NotNull(ventaMix2);
+            Assert.True(ventaMix2.EsDuplicado);
+
+            Assert.Equal(130.00m, ventaMix1.TotalRecibido);
+            Assert.Equal(50.00m, ventaMix1.Vuelto);
+            Assert.Equal(130.00m, ventaMix2.TotalRecibido);
+            Assert.Equal(50.00m, ventaMix2.Vuelto);
+
+            var pagoDigital = ventaMix2.Pagos.Single(p => p.MedioCodigo == "YAPE");
+            var pagoCashMixto = ventaMix2.Pagos.Single(p => p.MedioCodigo == "EFECTIVO");
+            Assert.Equal(30.00m, pagoDigital.Monto);
+            Assert.Equal(30.00m, pagoDigital.MontoEntregado);
+            Assert.Equal(50.00m, pagoCashMixto.Monto);
+            Assert.Equal(100.00m, pagoCashMixto.MontoEntregado);
+        }
+
+        [Fact]
         public async Task RegistrarVenta_ConcurrenciaPorUltimoStock_SoloUnaDebeGanarYStockNuncaNegativo()
         {
             var producto = await _fx.CrearProductoConStockAsync("CON", 80.00m, stockInicial: 1m);

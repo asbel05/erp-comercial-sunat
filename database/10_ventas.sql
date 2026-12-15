@@ -123,12 +123,16 @@ GO
 
 CREATE OR ALTER PROCEDURE ventas.sp_ObtenerVentaPorId
     @pedido_id INT,
-    @total_recibido DECIMAL(12,2) = NULL,
-    @vuelto DECIMAL(12,2) = 0,
     @es_duplicado BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    DECLARE @total_recibido_bd DECIMAL(12,2) = (
+        SELECT ISNULL(SUM(monto_entregado), 0)
+        FROM ventas.PAGO
+        WHERE pedido_id = @pedido_id
+    );
 
     SELECT
         p.pedido_id,
@@ -138,8 +142,8 @@ BEGIN
         p.subtotal,
         p.igv,
         p.total,
-        COALESCE(@total_recibido, p.total) AS total_recibido,
-        @vuelto AS vuelto,
+        CASE WHEN @total_recibido_bd > 0 THEN @total_recibido_bd ELSE p.total END AS total_recibido,
+        CASE WHEN @total_recibido_bd > p.total THEN @total_recibido_bd - p.total ELSE CAST(0 AS DECIMAL(12,2)) END AS vuelto,
         @es_duplicado AS es_duplicado,
         pe.codigo AS pedido_estado_codigo,
         pe.nombre AS pedido_estado_nombre,
@@ -204,6 +208,7 @@ BEGIN
         mp.codigo AS medio_codigo,
         mp.nombre AS medio_nombre,
         pg.monto,
+        pg.monto_entregado,
         pg.referencia
     FROM ventas.PAGO pg
     INNER JOIN ventas.MEDIO_PAGO mp ON pg.medio_pago_id = mp.medio_pago_id
@@ -252,8 +257,6 @@ BEGIN
         COMMIT TRAN;
         EXEC ventas.sp_ObtenerVentaPorId
             @pedido_id = @pedido_existente_id,
-            @total_recibido = NULL,
-            @vuelto = 0,
             @es_duplicado = 1;
         RETURN;
     END
@@ -415,7 +418,6 @@ BEGIN
     IF @total_recibido < @total
         THROW 50022, 'El monto pagado es insuficiente para cubrir el total del pedido.', 1;
 
-    DECLARE @vuelto DECIMAL(12,2) = @total_recibido - @total;
     DECLARE @efectivo_neto DECIMAL(12,2) = @total - @total_digital;
 
     IF @con_envio = 1
@@ -521,8 +523,8 @@ BEGIN
         FROM @stock_bloqueado sb;
     END
 
-    INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, pago_estado_id, referencia)
-    SELECT @nuevo_pedido_id, medio_pago_id, monto, 2, referencia
+    INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, monto_entregado, pago_estado_id, referencia)
+    SELECT @nuevo_pedido_id, medio_pago_id, monto, monto, 2, referencia
     FROM @pagos_validados
     WHERE codigo <> 'EFECTIVO';
 
@@ -534,8 +536,8 @@ BEGIN
             WHERE codigo = 'EFECTIVO'
         );
 
-        INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, pago_estado_id, referencia)
-        VALUES (@nuevo_pedido_id, @medio_efectivo_id, @efectivo_neto, 2, NULL);
+        INSERT INTO ventas.PAGO (pedido_id, medio_pago_id, monto, monto_entregado, pago_estado_id, referencia)
+        VALUES (@nuevo_pedido_id, @medio_efectivo_id, @efectivo_neto, @total_efectivo, 2, NULL);
     END
 
     INSERT INTO facturacion.COMPROBANTE (
@@ -585,8 +587,6 @@ BEGIN
 
     EXEC ventas.sp_ObtenerVentaPorId
         @pedido_id = @nuevo_pedido_id,
-        @total_recibido = @total_recibido,
-        @vuelto = @vuelto,
         @es_duplicado = 0;
 END
 GO
