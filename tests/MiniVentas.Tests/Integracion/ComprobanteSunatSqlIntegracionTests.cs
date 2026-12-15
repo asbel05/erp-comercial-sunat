@@ -1,7 +1,11 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MiniVentas.Data;
 using MiniVentas.Dtos.Ventas;
+using MiniVentas.Integrations.Sunat;
 using MiniVentas.Models.Enums;
+using MiniVentas.Services;
 using System.Data;
 
 namespace MiniVentas.Tests.Integracion
@@ -154,6 +158,111 @@ namespace MiniVentas.Tests.Integracion
             Assert.Equal("EMITIDO", item.ComprobanteEstadoCodigo);
             Assert.Equal("0", item.SunatCodigoCdr);
             Assert.Equal("Aceptada por SUNAT Beta", item.SunatMensaje);
+        }
+
+        [Fact]
+        public async Task EnviarPedidoAsync_DosSolicitudesSimultaneas_DebeLlamarSunatUnaSolaVez()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-CON");
+            var llamadasSunat = 0;
+
+            var sunatLento = new SunatClientConcurrenciaFake(async () =>
+            {
+                Interlocked.Increment(ref llamadasSunat);
+                await Task.Delay(250);
+                return new SunatEnvioResultado(TipoResultadoSunat.Aceptado, "0", $"La Boleta {venta.NumeroComprobante} fue aceptada");
+            });
+
+            var opciones = Options.Create(new SunatOptions
+            {
+                EndpointUrl = "https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService",
+                RucEmisor = "20000000001",
+                RazonSocialEmisor = "MINIVENTAS DEMO S.A.C.",
+                UsuarioSol = "20000000001MODDATOS",
+                ClaveSol = "moddatos",
+                CertificadoBase64 = "BASE64_DEMO"
+            });
+
+            var repository = new ComprobanteSunatRepository(_fixture.VentaDao, _fixture.ComprobanteDao);
+            var service = new ComprobanteSunatService(
+                repository,
+                sunatLento,
+                opciones,
+                NullLogger<ComprobanteSunatService>.Instance);
+
+            var resultados = await Task.WhenAll(
+                service.EnviarPedidoAsync(venta.PedidoId),
+                service.EnviarPedidoAsync(venta.PedidoId));
+
+            Assert.Equal(1, llamadasSunat);
+            Assert.Equal(1, resultados.Count(r => r.Exito && r.EstadoFinalCodigo == "EMITIDO"));
+            Assert.Equal(1, resultados.Count(r => !r.Exito && r.EstadoFinalCodigo == "ENVIANDO"));
+
+            var ventaFinal = await _fixture.VentaDao.ObtenerVentaPorId(venta.PedidoId);
+            Assert.NotNull(ventaFinal);
+            Assert.Equal("EMITIDO", ventaFinal.ComprobanteEstadoCodigo);
+            Assert.Equal("0", ventaFinal.SunatCodigoCdr);
+        }
+
+        [Fact]
+        public async Task ReservarEnvioSunat_ReservaExpirada_DebePermitirRecuperacionYRechazarTokenViejo()
+        {
+            var venta = await CrearVentaPendienteAsync("SUN-EXP");
+            var tokenViejo = Guid.NewGuid();
+            var tokenNuevo = Guid.NewGuid();
+
+            var res1 = await _fixture.ComprobanteDao.ReservarEnvioSunat(venta.ComprobanteId, tokenViejo, minutosExpiracion: 2);
+            Assert.Equal(ResultadoOperacionComprobante.Exito, res1);
+
+            var resBloqueado = await _fixture.ComprobanteDao.ReservarEnvioSunat(venta.ComprobanteId, tokenNuevo, minutosExpiracion: 2);
+            Assert.Equal(ResultadoOperacionComprobante.EnProcesoEnvio, resBloqueado);
+
+            await using (var conn = _fixture.Conexion.ObtenerConexion())
+            {
+                await conn.OpenAsync();
+                await using var cmd = new SqlCommand(
+                    "UPDATE facturacion.COMPROBANTE SET envio_iniciado_en = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE comprobante_id = @id;",
+                    conn);
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = venta.ComprobanteId;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            var resRecuperado = await _fixture.ComprobanteDao.ReservarEnvioSunat(venta.ComprobanteId, tokenNuevo, minutosExpiracion: 2);
+            Assert.Equal(ResultadoOperacionComprobante.Exito, resRecuperado);
+
+            var resTokenViejo = await _fixture.ComprobanteDao.RegistrarResultadoSunat(
+                venta.ComprobanteId,
+                "PENDIENTE",
+                "TIMEOUT",
+                "Respuesta tardía del intento anterior",
+                tokenViejo);
+            Assert.Equal(ResultadoOperacionComprobante.EstadoNoPendiente, resTokenViejo);
+
+            var resTokenNuevo = await _fixture.ComprobanteDao.RegistrarResultadoSunat(
+                venta.ComprobanteId,
+                "EMITIDO",
+                "0",
+                "Aceptada tras recuperación de reserva",
+                tokenNuevo);
+            Assert.Equal(ResultadoOperacionComprobante.Exito, resTokenNuevo);
+
+            var ventaFinal = await _fixture.VentaDao.ObtenerVentaPorId(venta.PedidoId);
+            Assert.NotNull(ventaFinal);
+            Assert.Equal("EMITIDO", ventaFinal.ComprobanteEstadoCodigo);
+            Assert.Equal("0", ventaFinal.SunatCodigoCdr);
+        }
+
+        private sealed class SunatClientConcurrenciaFake : ISunatClient
+        {
+            private readonly Func<Task<SunatEnvioResultado>> _accion;
+
+            public SunatClientConcurrenciaFake(Func<Task<SunatEnvioResultado>> accion)
+            {
+                _accion = accion;
+            }
+
+            public Task<SunatEnvioResultado> EnviarComprobanteAsync(VentaRegistradaDto venta, CancellationToken ct = default) =>
+                _accion();
         }
 
         private async Task<VentaRegistradaDto> CrearVentaPendienteAsync(string prefijo)

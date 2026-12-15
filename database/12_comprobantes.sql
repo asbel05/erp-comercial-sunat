@@ -124,11 +124,73 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE facturacion.sp_ReservarEnvioSunat
+    @comprobante_id INT,
+    @envio_token UNIQUEIDENTIFIER,
+    @minutos_expiracion INT = 2
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @envio_token IS NULL
+        THROW 50042, N'La reserva de envío SUNAT requiere un token de operación válido.', 1;
+
+    IF @minutos_expiracion IS NULL OR @minutos_expiracion < 1
+        SET @minutos_expiracion = 2;
+
+    BEGIN TRAN;
+
+    DECLARE @estado_actual_codigo VARCHAR(16);
+    DECLARE @envio_iniciado_en DATETIME2;
+
+    SELECT
+        @estado_actual_codigo = ce.codigo,
+        @envio_iniciado_en = c.envio_iniciado_en
+    FROM facturacion.COMPROBANTE c WITH (UPDLOCK, HOLDLOCK)
+    INNER JOIN facturacion.COMPROBANTE_ESTADO ce ON c.comprobante_estado_id = ce.comprobante_estado_id
+    WHERE c.comprobante_id = @comprobante_id;
+
+    IF @estado_actual_codigo IS NULL
+        THROW 50040, N'El comprobante especificado no existe.', 1;
+
+    IF @estado_actual_codigo = 'ENVIANDO'
+    BEGIN
+        IF @envio_iniciado_en IS NOT NULL
+           AND DATEDIFF(SECOND, @envio_iniciado_en, SYSUTCDATETIME()) < (@minutos_expiracion * 60)
+            THROW 50043, N'El comprobante ya se encuentra en proceso de envío a SUNAT.', 1;
+    END
+    ELSE IF @estado_actual_codigo <> 'PENDIENTE'
+    BEGIN
+        THROW 50041, N'Solo se puede enviar a SUNAT un comprobante en estado PENDIENTE.', 1;
+    END
+
+    DECLARE @estado_enviando_id TINYINT;
+
+    SELECT @estado_enviando_id = comprobante_estado_id
+    FROM facturacion.COMPROBANTE_ESTADO
+    WHERE codigo = 'ENVIANDO';
+
+    IF @estado_enviando_id IS NULL
+        THROW 50042, N'El estado ENVIANDO no existe en el catálogo de comprobantes.', 1;
+
+    UPDATE facturacion.COMPROBANTE
+    SET
+        comprobante_estado_id = @estado_enviando_id,
+        envio_iniciado_en = SYSUTCDATETIME(),
+        envio_token = @envio_token
+    WHERE comprobante_id = @comprobante_id;
+
+    COMMIT TRAN;
+END
+GO
+
 CREATE OR ALTER PROCEDURE facturacion.sp_RegistrarResultadoSunat
     @comprobante_id INT,
     @nuevo_estado_codigo VARCHAR(16),
     @sunat_codigo_cdr VARCHAR(30) = NULL,
-    @sunat_mensaje NVARCHAR(500) = NULL
+    @sunat_mensaje NVARCHAR(500) = NULL,
+    @envio_token UNIQUEIDENTIFIER = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -144,8 +206,11 @@ BEGIN
     BEGIN TRAN;
 
     DECLARE @estado_actual_codigo VARCHAR(16);
+    DECLARE @envio_token_actual UNIQUEIDENTIFIER;
 
-    SELECT @estado_actual_codigo = ce.codigo
+    SELECT
+        @estado_actual_codigo = ce.codigo,
+        @envio_token_actual = c.envio_token
     FROM facturacion.COMPROBANTE c WITH (UPDLOCK, HOLDLOCK)
     INNER JOIN facturacion.COMPROBANTE_ESTADO ce ON c.comprobante_estado_id = ce.comprobante_estado_id
     WHERE c.comprobante_id = @comprobante_id;
@@ -153,8 +218,17 @@ BEGIN
     IF @estado_actual_codigo IS NULL
         THROW 50040, N'El comprobante especificado no existe.', 1;
 
-    IF @estado_actual_codigo <> 'PENDIENTE'
-        THROW 50041, N'Solo se puede registrar resultado SUNAT para comprobantes en estado PENDIENTE.', 1;
+    IF @envio_token IS NOT NULL
+    BEGIN
+        IF @estado_actual_codigo <> 'ENVIANDO'
+           OR @envio_token_actual IS NULL
+           OR @envio_token_actual <> @envio_token
+            THROW 50041, N'La reserva de envío SUNAT expiró o el comprobante ya fue procesado por otra operación.', 1;
+    END
+    ELSE IF @estado_actual_codigo NOT IN ('PENDIENTE', 'ENVIANDO')
+    BEGIN
+        THROW 50041, N'Solo se puede registrar resultado SUNAT para comprobantes en estado PENDIENTE o ENVIANDO.', 1;
+    END
 
     DECLARE @nuevo_estado_id TINYINT;
 
@@ -170,7 +244,9 @@ BEGIN
         comprobante_estado_id = @nuevo_estado_id,
         emitido_en = CASE WHEN @nuevo_estado_codigo = 'EMITIDO' THEN SYSUTCDATETIME() ELSE NULL END,
         sunat_codigo_cdr = @sunat_codigo_cdr,
-        sunat_mensaje = @sunat_mensaje
+        sunat_mensaje = @sunat_mensaje,
+        envio_iniciado_en = NULL,
+        envio_token = NULL
     WHERE comprobante_id = @comprobante_id;
 
     COMMIT TRAN;

@@ -44,6 +44,7 @@
                 <select asp-for="EstadoCodigo" class="form-select">
                     <option value="">Todos</option>
                     <option value="PENDIENTE">Pendiente</option>
+                    <option value="ENVIANDO">Enviando</option>
                     <option value="EMITIDO">Emitido</option>
                     <option value="RECHAZADO">Rechazado</option>
                 </select>
@@ -135,6 +136,7 @@
                     {
                         "EMITIDO" => "bg-success",
                         "RECHAZADO" => "bg-danger",
+                        "ENVIANDO" => "bg-info",
                         _ => "bg-warning"
                     };
 
@@ -188,11 +190,12 @@
                         </td>
                         <td class="text-end pe-4 text-nowrap">
                             <div class="d-inline-flex gap-1">
-                                @if (Model.EsAdmin && item.ComprobanteEstadoCodigo == "PENDIENTE")
+                                @if (Model.EsAdmin && (item.ComprobanteEstadoCodigo == "PENDIENTE" || item.ComprobanteEstadoCodigo == "ENVIANDO"))
                                 {
+                                    var esReintentoEnvio = item.ComprobanteEstadoCodigo == "ENVIANDO";
                                     <button type="button"
                                             class="btn btn-sm btn-success btn-enviar-sunat"
-                                            title="@(Model.SunatConfigurado ? "Enviar a SUNAT Beta" : "Configura credenciales SUNAT primero")"
+                                            title="@(!Model.SunatConfigurado ? "Configura credenciales SUNAT primero" : (esReintentoEnvio ? "Reintentar envío a SUNAT Beta" : "Enviar a SUNAT Beta"))"
                                             data-bs-toggle="modal"
                                             data-bs-target="#modalEnviarSunat"
                                             data-pedido-id="@item.PedidoId"
@@ -201,7 +204,7 @@
                                             data-receptor="@item.ReceptorNombre"
                                             data-total="@item.Total.ToString("N2")"
                                             disabled="@(!Model.SunatConfigurado)">
-                                        <i class="bi bi-send"></i>
+                                        <i class="bi @(esReintentoEnvio ? "bi-arrow-repeat" : "bi-send")"></i>
                                     </button>
                                 }
                                 <button type="button"

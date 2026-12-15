@@ -44,6 +44,7 @@
         switch (codigo) {
             case 'EMITIDO': return 'badge bg-success';
             case 'RECHAZADO': return 'badge bg-danger';
+            case 'ENVIANDO': return 'badge bg-info';
             default: return 'badge bg-warning';
         }
     }

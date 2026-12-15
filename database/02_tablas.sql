@@ -398,6 +398,8 @@ BEGIN
         comprobante_estado_id TINYINT NOT NULL,
         sunat_codigo_cdr VARCHAR(30) NULL,
         sunat_mensaje NVARCHAR(500) NULL,
+        envio_iniciado_en DATETIME2 NULL,
+        envio_token UNIQUEIDENTIFIER NULL,
         CONSTRAINT PK_COMPROBANTE PRIMARY KEY (comprobante_id),
         CONSTRAINT UQ_COMPROBANTE_pedido_id UNIQUE (pedido_id),
         CONSTRAINT UQ_COMPROBANTE_serie_correlativo UNIQUE (serie_comprobante_id, correlativo),

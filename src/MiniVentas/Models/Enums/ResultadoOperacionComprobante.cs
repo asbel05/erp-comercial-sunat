@@ -6,6 +6,7 @@ namespace MiniVentas.Models.Enums
         NoEncontrado = 2,
         EstadoNoPendiente = 3,
         EstadoInvalido = 4,
-        ErrorRegistro = 5
+        ErrorRegistro = 5,
+        EnProcesoEnvio = 6
     }
 }

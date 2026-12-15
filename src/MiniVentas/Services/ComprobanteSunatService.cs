@@ -7,6 +7,8 @@ namespace MiniVentas.Services
 {
     public class ComprobanteSunatService
     {
+        private const int MinutosExpiracionReserva = 2;
+
         private readonly IComprobanteSunatRepository _repository;
         private readonly ISunatClient _sunatClient;
         private readonly SunatOptions _sunatOptions;
@@ -45,7 +47,8 @@ namespace MiniVentas.Services
                 };
             }
 
-            if (!string.Equals(venta.ComprobanteEstadoCodigo, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(venta.ComprobanteEstadoCodigo, "PENDIENTE", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(venta.ComprobanteEstadoCodigo, "ENVIANDO", StringComparison.OrdinalIgnoreCase))
             {
                 return new ResultadoEnvioSunatComprobanteDto
                 {
@@ -57,12 +60,60 @@ namespace MiniVentas.Services
                 };
             }
 
+            var envioToken = Guid.NewGuid();
+            var resultadoReserva = await _repository.ReservarEnvioSunatAsync(
+                venta.ComprobanteId,
+                envioToken,
+                MinutosExpiracionReserva);
+
+            if (resultadoReserva == ResultadoOperacionComprobante.EnProcesoEnvio)
+            {
+                return new ResultadoEnvioSunatComprobanteDto
+                {
+                    Exito = false,
+                    EstadoFinalCodigo = "ENVIANDO",
+                    NumeroComprobante = venta.NumeroComprobante,
+                    MensajeUsuario = $"El comprobante {venta.NumeroComprobante} ya se encuentra en proceso de envío a SUNAT."
+                };
+            }
+
+            if (resultadoReserva == ResultadoOperacionComprobante.EstadoNoPendiente)
+            {
+                return new ResultadoEnvioSunatComprobanteDto
+                {
+                    Exito = false,
+                    NumeroComprobante = venta.NumeroComprobante,
+                    MensajeUsuario = $"El comprobante {venta.NumeroComprobante} ya fue procesado por otra operación."
+                };
+            }
+
+            if (resultadoReserva != ResultadoOperacionComprobante.Exito)
+            {
+                return new ResultadoEnvioSunatComprobanteDto
+                {
+                    Exito = false,
+                    NumeroComprobante = venta.NumeroComprobante,
+                    MensajeUsuario = $"No se pudo reservar el comprobante {venta.NumeroComprobante} para envío ({resultadoReserva})."
+                };
+            }
+
             SunatEnvioResultado resultadoSunat;
             try
             {
                 resultadoSunat = await _sunatClient.EnviarComprobanteAsync(venta, ct);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                _logger.LogWarning("Envío cancelado por el cliente para comprobante {Numero}; liberando reserva ENVIANDO.", venta.NumeroComprobante);
+                await _repository.RegistrarResultadoSunatAsync(
+                    venta.ComprobanteId,
+                    "PENDIENTE",
+                    "CANCELADO",
+                    "El envío fue interrumpido antes de recibir respuesta de SUNAT.",
+                    envioToken);
+                throw;
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Error inesperado al preparar o enviar comprobante {Numero} a SUNAT Beta.", venta.NumeroComprobante);
                 var mensajeError = $"Error al preparar el envío a SUNAT: {ex.Message}";
@@ -86,7 +137,8 @@ namespace MiniVentas.Services
                 venta.ComprobanteId,
                 nuevoEstadoCodigo,
                 resultadoSunat.CodigoCdr,
-                resultadoSunat.Mensaje);
+                resultadoSunat.Mensaje,
+                envioToken);
 
             if (resultadoPersistencia == ResultadoOperacionComprobante.EstadoNoPendiente)
             {
@@ -94,7 +146,7 @@ namespace MiniVentas.Services
                 {
                     Exito = false,
                     NumeroComprobante = venta.NumeroComprobante,
-                    MensajeUsuario = $"El comprobante {venta.NumeroComprobante} ya fue procesado por otra operación."
+                    MensajeUsuario = $"El comprobante {venta.NumeroComprobante} ya fue procesado por otra operación o su reserva expiró."
                 };
             }
 

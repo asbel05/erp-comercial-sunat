@@ -101,11 +101,50 @@ namespace MiniVentas.Data
             return (resultado, totalPendientes, totalEmitidos, totalRechazados);
         }
 
+        public async Task<ResultadoOperacionComprobante> ReservarEnvioSunat(
+            int comprobanteId,
+            Guid envioToken,
+            int minutosExpiracion = 2)
+        {
+            using var connection = _conexion.ObtenerConexion();
+            using var command = new SqlCommand("facturacion.sp_ReservarEnvioSunat", connection);
+
+            command.CommandType = CommandType.StoredProcedure;
+            command.Parameters.Add("@comprobante_id", SqlDbType.Int).Value = comprobanteId;
+            command.Parameters.Add("@envio_token", SqlDbType.UniqueIdentifier).Value = envioToken;
+            command.Parameters.Add("@minutos_expiracion", SqlDbType.Int).Value = minutosExpiracion;
+
+            await connection.OpenAsync();
+
+            try
+            {
+                await command.ExecuteNonQueryAsync();
+                return ResultadoOperacionComprobante.Exito;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteNoEncontrado)
+            {
+                return ResultadoOperacionComprobante.NoEncontrado;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteEstadoNoPendiente)
+            {
+                return ResultadoOperacionComprobante.EstadoNoPendiente;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteEstadoInvalido)
+            {
+                return ResultadoOperacionComprobante.EstadoInvalido;
+            }
+            catch (SqlException ex) when (ex.Number == CodigosErrorSql.ComprobanteEnProcesoEnvio)
+            {
+                return ResultadoOperacionComprobante.EnProcesoEnvio;
+            }
+        }
+
         public async Task<ResultadoOperacionComprobante> RegistrarResultadoSunat(
             int comprobanteId,
             string nuevoEstadoCodigo,
             string? sunatCodigoCdr,
-            string? sunatMensaje)
+            string? sunatMensaje,
+            Guid? envioToken = null)
         {
             using var connection = _conexion.ObtenerConexion();
             using var command = new SqlCommand("facturacion.sp_RegistrarResultadoSunat", connection);
@@ -117,6 +156,8 @@ namespace MiniVentas.Data
                 string.IsNullOrWhiteSpace(sunatCodigoCdr) ? DBNull.Value : sunatCodigoCdr.Trim();
             command.Parameters.Add("@sunat_mensaje", SqlDbType.NVarChar, 500).Value =
                 string.IsNullOrWhiteSpace(sunatMensaje) ? DBNull.Value : sunatMensaje.Trim();
+            command.Parameters.Add("@envio_token", SqlDbType.UniqueIdentifier).Value =
+                envioToken.HasValue ? envioToken.Value : DBNull.Value;
 
             await connection.OpenAsync();
 

@@ -47,6 +47,7 @@ namespace MiniVentas.Tests.Unitarios
             Assert.False(res.Exito);
             Assert.Contains("credenciales", res.MensajeUsuario, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(0, repo.LlamadasLectura);
+            Assert.Equal(0, repo.LlamadasReserva);
             Assert.Equal(0, repo.LlamadasPersistencia);
             Assert.Equal(0, sunat.Llamadas);
         }
@@ -66,6 +67,7 @@ namespace MiniVentas.Tests.Unitarios
 
             Assert.False(res.Exito);
             Assert.Contains("No se encontró", res.MensajeUsuario);
+            Assert.Equal(0, repo.LlamadasReserva);
             Assert.Equal(0, sunat.Llamadas);
             Assert.Equal(0, repo.LlamadasPersistencia);
         }
@@ -86,12 +88,34 @@ namespace MiniVentas.Tests.Unitarios
             Assert.False(res.Exito);
             Assert.Equal("EMITIDO", res.EstadoFinalCodigo);
             Assert.Contains("Emitido", res.MensajeUsuario);
+            Assert.Equal(0, repo.LlamadasReserva);
             Assert.Equal(0, sunat.Llamadas);
             Assert.Equal(0, repo.LlamadasPersistencia);
         }
 
         [Fact]
-        public async Task EnviarPedidoAsync_SunatAcepta_DebePersistirEmitidoYRetornarExito()
+        public async Task EnviarPedidoAsync_ComprobanteYaEnProcesoEnvio_DebeAbortarSinLlamarSunat()
+        {
+            var repo = new FakeRepository(CrearVenta(), resultadoReserva: ResultadoOperacionComprobante.EnProcesoEnvio);
+            var sunat = new FakeSunatClient(new SunatEnvioResultado(TipoResultadoSunat.Aceptado, "0", "OK"));
+            var service = new ComprobanteSunatService(
+                repo,
+                sunat,
+                Options.Create(CrearOpcionesConfiguradas()),
+                NullLogger<ComprobanteSunatService>.Instance);
+
+            var res = await service.EnviarPedidoAsync(77);
+
+            Assert.False(res.Exito);
+            Assert.Equal("ENVIANDO", res.EstadoFinalCodigo);
+            Assert.Contains("proceso de envío", res.MensajeUsuario, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(1, repo.LlamadasReserva);
+            Assert.Equal(0, sunat.Llamadas);
+            Assert.Equal(0, repo.LlamadasPersistencia);
+        }
+
+        [Fact]
+        public async Task EnviarPedidoAsync_SunatAcepta_DebeReservarYPersistirEmitidoConMismoToken()
         {
             var repo = new FakeRepository(CrearVenta());
             var sunat = new FakeSunatClient(new SunatEnvioResultado(TipoResultadoSunat.Aceptado, "0", "La Boleta fue aceptada"));
@@ -107,7 +131,10 @@ namespace MiniVentas.Tests.Unitarios
             Assert.False(res.EsReintentable);
             Assert.Equal("EMITIDO", res.EstadoFinalCodigo);
             Assert.Equal("0", res.CodigoCdr);
+            Assert.Equal(1, repo.LlamadasReserva);
             Assert.Equal(1, sunat.Llamadas);
+            Assert.NotNull(repo.UltimoTokenReserva);
+            Assert.Equal(repo.UltimoTokenReserva, repo.UltimoTokenPersistencia);
             Assert.Equal("EMITIDO", repo.UltimoEstadoGuardado);
             Assert.Equal("0", repo.UltimoCodigoGuardado);
             Assert.Equal("La Boleta fue aceptada", repo.UltimoMensajeGuardado);
@@ -158,7 +185,7 @@ namespace MiniVentas.Tests.Unitarios
         [Fact]
         public async Task EnviarPedidoAsync_ConcurrenciaEstadoNoPendienteEnBd_DebeInformarSinExito()
         {
-            var repo = new FakeRepository(CrearVenta(), ResultadoOperacionComprobante.EstadoNoPendiente);
+            var repo = new FakeRepository(CrearVenta(), resultadoPersistencia: ResultadoOperacionComprobante.EstadoNoPendiente);
             var sunat = new FakeSunatClient(new SunatEnvioResultado(TipoResultadoSunat.Aceptado, "0", "Aceptada"));
             var service = new ComprobanteSunatService(
                 repo,
@@ -175,19 +202,25 @@ namespace MiniVentas.Tests.Unitarios
         private sealed class FakeRepository : IComprobanteSunatRepository
         {
             private readonly VentaRegistradaDto? _venta;
+            private readonly ResultadoOperacionComprobante _resultadoReserva;
             private readonly ResultadoOperacionComprobante _resultadoPersistencia;
 
             public int LlamadasLectura { get; private set; }
+            public int LlamadasReserva { get; private set; }
             public int LlamadasPersistencia { get; private set; }
+            public Guid? UltimoTokenReserva { get; private set; }
+            public Guid? UltimoTokenPersistencia { get; private set; }
             public string? UltimoEstadoGuardado { get; private set; }
             public string? UltimoCodigoGuardado { get; private set; }
             public string? UltimoMensajeGuardado { get; private set; }
 
             public FakeRepository(
                 VentaRegistradaDto? venta,
+                ResultadoOperacionComprobante resultadoReserva = ResultadoOperacionComprobante.Exito,
                 ResultadoOperacionComprobante resultadoPersistencia = ResultadoOperacionComprobante.Exito)
             {
                 _venta = venta;
+                _resultadoReserva = resultadoReserva;
                 _resultadoPersistencia = resultadoPersistencia;
             }
 
@@ -197,13 +230,25 @@ namespace MiniVentas.Tests.Unitarios
                 return Task.FromResult(_venta);
             }
 
+            public Task<ResultadoOperacionComprobante> ReservarEnvioSunatAsync(
+                int comprobanteId,
+                Guid envioToken,
+                int minutosExpiracion = 2)
+            {
+                LlamadasReserva++;
+                UltimoTokenReserva = envioToken;
+                return Task.FromResult(_resultadoReserva);
+            }
+
             public Task<ResultadoOperacionComprobante> RegistrarResultadoSunatAsync(
                 int comprobanteId,
                 string nuevoEstadoCodigo,
                 string? sunatCodigoCdr,
-                string? sunatMensaje)
+                string? sunatMensaje,
+                Guid? envioToken = null)
             {
                 LlamadasPersistencia++;
+                UltimoTokenPersistencia = envioToken;
                 UltimoEstadoGuardado = nuevoEstadoCodigo;
                 UltimoCodigoGuardado = sunatCodigoCdr;
                 UltimoMensajeGuardado = sunatMensaje;

@@ -52,6 +52,9 @@ IF NOT EXISTS (SELECT 1 FROM facturacion.COMPROBANTE_ESTADO WHERE comprobante_es
 
 IF NOT EXISTS (SELECT 1 FROM facturacion.COMPROBANTE_ESTADO WHERE comprobante_estado_id = 3)
     INSERT INTO facturacion.COMPROBANTE_ESTADO (comprobante_estado_id, codigo, nombre) VALUES (3, 'RECHAZADO', 'Rechazado');
+
+IF NOT EXISTS (SELECT 1 FROM facturacion.COMPROBANTE_ESTADO WHERE comprobante_estado_id = 4)
+    INSERT INTO facturacion.COMPROBANTE_ESTADO (comprobante_estado_id, codigo, nombre) VALUES (4, 'ENVIANDO', 'Enviando');
 GO
 
 -- Tienda Principal Inicial

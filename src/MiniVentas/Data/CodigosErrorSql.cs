@@ -41,5 +41,6 @@ namespace MiniVentas.Data
         public const int ComprobanteNoEncontrado = 50040;
         public const int ComprobanteEstadoNoPendiente = 50041;
         public const int ComprobanteEstadoInvalido = 50042;
+        public const int ComprobanteEnProcesoEnvio = 50043;
     }
 }
